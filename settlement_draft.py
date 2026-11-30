@@ -87,6 +87,28 @@ def by_night(rows):
     return sorted(rows.items(), key=key)
 
 
+RUN_SPAN = timedelta(days=10)   # a run's nights all fall within this of its last night
+
+
+def this_run(web, dj):
+    """Keep only the nights of the latest run.
+
+    Shows like Home For The Holidays come back every year under the same
+    title, so a title search also finds every past year's Dojour shows (Nov
+    29 2026: the 2026 draft summed 2018-2025 too). The run is the latest
+    night found plus anything within RUN_SPAN before it; older nights are
+    dropped and counted. Nights whose date can't be read are kept."""
+    def when(key):
+        return parse_show_datetime(str(key[1]))
+    dates = [d for d in (when(k) for k in list(web) + list(dj)) if d]
+    if not dates:
+        return web, dj, 0
+    start = max(dates) - RUN_SPAN
+    keep = lambda rows: {k: v for k, v in rows.items() if not when(k) or when(k) >= start}
+    web2, dj2 = keep(web), keep(dj)
+    return web2, dj2, (len(web) - len(web2)) + (len(dj) - len(dj2))
+
+
 def money(x):
     return f"${x:,.2f}"
 
@@ -97,6 +119,7 @@ def draft(title):
         dj, dj_note = dojour_sales(title), ""
     except Exception as e:  # Dojour login can lapse; the website half is still useful
         dj, dj_note = {}, f"Dojour couldn't be read ({e}); its tickets are missing below."
+    web, dj, older = this_run(web, dj)
 
     lines, tickets, door, pool_tix = [], 0, 0.0, 0
     lines.append("WEBSITE")
@@ -129,8 +152,10 @@ def draft(title):
         f"Host/feature pool: {money(pool)} (host {money(HOST_SHARE * pool_tix)}, feature {money(FEATURE_SHARE * pool_tix)})",
         "",
     ]
-    tail = [
-        "",
+    tail = [""]
+    if older:
+        tail.append(f"Left out: {older} older show{'s' if older != 1 else ''} with the same name (past years).")
+    tail += [
         "Still to add by hand: walk-ups, door comps and the lineup per night.",
         "Dojour holds (rows with no buyer email) are already left out. The $1",
         "card-processing part of the website fee is left out; sales tax is not taken out. Reply with changes and Claude will build the",
