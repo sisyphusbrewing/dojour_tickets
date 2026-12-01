@@ -6,7 +6,8 @@
 # What it keeps, as restic snapshots on the PC's second drive (the 2 TB
 # Seagate, D:): the show recordings and clips, the OBS and Companion
 # settings, the Companion backups in Downloads, a copy of this repo and a
-# dump of the staff database.
+# dump of the staff database. Since Nov 30 2026 the same snapshots are also
+# copied to the NAS (see "A second copy on the NAS" below).
 # restic keeps every night for two weeks, a week for two months and a month
 # for a year, and stores each file only once, so 30 nights of the same
 # recordings take the space of one.
@@ -79,12 +80,49 @@ if ((Get-Date).DayOfWeek -eq 'Sunday') {
     if ($LASTEXITCODE -ne 0) { $problems += 'restic check found a problem' }
 }
 
+# A second copy on the NAS (Sam, Nov 30 2026: the Synology arrived and he made
+# it a folder and a login, "officepc", whose password is kept only in this
+# PC's Windows credential store). restic copies the snapshots across as they
+# are, still encrypted with the same password, so the NAS holds nothing
+# readable. If the NAS is at a new address, put NAS_REPOSITORY=\\<address>\sisyphus\restic
+# in backup.env. Once a copy has worked, a night without one counts as a
+# problem and Sam is told; before that it is only noted in the log.
+$nas = if ($conf.NAS_REPOSITORY) { $conf.NAS_REPOSITORY } else { '\\192.168.86.57\sisyphus\restic' }
+$nasWorked = "$state\nas-copy-ok.txt"
+$nasNote = 'no NAS copy'
+$nasProblem = $null
+if (Test-Path (Split-Path $nas -Parent)) {
+    $fromLocal = @('--from-repo', $conf.RESTIC_REPOSITORY, '--from-password-file', "$state\restic-pass.txt")
+    if (-not (Test-Path "$nas\config")) {
+        # First night: make the NAS store, cut the same way as the PC's so nothing is stored twice.
+        & $restic -r $nas init --copy-chunker-params @fromLocal 2>&1 | Add-Content $log
+        if ($LASTEXITCODE -ne 0) { $nasProblem = 'could not start the NAS copy' }
+    }
+    if (-not $nasProblem) {
+        & $restic -r $nas copy @fromLocal 2>&1 | Select-Object -Last 3 | Add-Content $log
+        if ($LASTEXITCODE -ne 0) { $nasProblem = "NAS copy exit $LASTEXITCODE" }
+    }
+    if (-not $nasProblem) {
+        & $restic -r $nas forget --tag nightly --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune 2>&1 | Select-Object -Last 3 | Add-Content $log
+        if ($LASTEXITCODE -ne 0) { $nasProblem = 'NAS forget/prune failed' }
+    }
+    if (-not $nasProblem) {
+        $nasSnaps = (& $restic -r $nas snapshots --json 2>$null | ConvertFrom-Json).Count
+        $nasNote = "NAS copy $nasSnaps snapshots"
+        Set-Content $nasWorked (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
+    }
+} else { $nasProblem = 'NAS not reachable' }
+if ($nasProblem) {
+    Say "NAS: $nasProblem."
+    if (Test-Path $nasWorked) { $problems += $nasProblem } else { $nasNote = "NAS copy not working yet ($nasProblem)" }
+}
+
 $drive = Get-PSDrive -Name ($conf.RESTIC_REPOSITORY.Substring(0, 1)) -ErrorAction SilentlyContinue
 $freeGb = if ($drive) { [math]::Round($drive.Free / 1GB) } else { -1 }
 $snaps = (& $restic snapshots --json 2>$null | ConvertFrom-Json).Count
 if ($freeGb -ge 0 -and $freeGb -lt 100) { $problems += "backup drive has only $freeGb GB free" }
 
 $ok = $problems.Count -eq 0
-$note = if ($ok) { "$snaps snapshots, $freeGb GB free" } else { ($problems -join '; ') + " ($snaps snapshots, $freeGb GB free)" }
+$note = if ($ok) { "$snaps snapshots, $freeGb GB free, $nasNote" } else { ($problems -join '; ') + " ($snaps snapshots, $freeGb GB free)" }
 Say "Backup finished. ok=$ok. $note"
 & "$PSScriptRoot\heartbeat.ps1" -BackupOk $ok -Note $note
