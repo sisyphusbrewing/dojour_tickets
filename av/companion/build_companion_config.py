@@ -934,7 +934,9 @@ def stage_keys():
 # together (Sam, Nov 2 2026), remembers itself in room_look so its key can light up, and
 # starts or stops the recording: recording runs while the SHOW look is on and at no other time.
 # --------------------------------------------------------------------------
-CAMERA_URL = "http://192.168.86.31/camera/sdk"  # OBSBOT Tail 2 stage camera
+# The OBSBOT Tail 2 stage camera. It came back from the Nov 30 2026 power cut at .27
+# (it was .31). Its address moves until the router gives it a fixed one.
+CAMERA_URL = "http://192.168.86.27/camera/sdk"
 
 
 # The one OBS scene a show is recorded on: both cameras, and the only scene with the room's
