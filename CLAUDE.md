@@ -419,6 +419,16 @@ Dojour gotchas, learned the hard way:
   nothing said so. When a task there silently does nothing, read Defender's
   log first. Don't add Defender exclusions. The backup does the same:
   its task runs `backup/run-backup.ps1` (Nov 20 2026).
+- **The showroom's gimbal cameras** (two OBSBOT Tail 2s since Nov 30 2026: the
+  stage camera and the crowd camera behind the stage). `av/showcam/showcam.py`
+  runs by hand on the office PC: `find` lists them, `add` sets OBS up for the
+  crowd camera (input "Crowd cam", scene "Crowd cam backup" recording to its
+  own folder, copied from the stage camera's setup), `repoint` fixes OBS after
+  an address moved. It knows the cameras by serial number (kept on the PC in
+  `.sisyphus\showcams.json`) and changes nothing while OBS records. The deck
+  aims each camera by address (`CAMERA_URL`, `CROWD_CAMERA_URL` in
+  `build_companion_config.py`), so the cameras need reserved addresses on the
+  router. Checks: `test_showcam.py`.
 - **Wyze cameras** (Sam, Nov 20 2026: "Do Wyze cams integrate?" ... "Yeah set
   that up"). `av/cams/setup.ps1` installs go2rtc on the office PC (one Windows
   program, no Docker; it talks to the cameras directly on the club network).
@@ -495,7 +505,7 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    in dry-run mode if it has one, open the page in Playwright on desktop and
    phone width, or query the data that should have changed. Say what you
    checked. "Should work" is not done.
-3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_recording_mail test_ticket_fee test_walkon test_venue_calendar`
+3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam`
    (`pip install requests icalendar recurring-ical-events` first).
    They also run on every pull request. Tests must not depend on today's date;
    build show dates relative to now. Never skip or delete a test to go green.

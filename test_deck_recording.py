@@ -77,5 +77,26 @@ class StartingTheRecording(unittest.TestCase):
             for step in presses(control(deck.PAGE_HOME, 0, col)):
                 self.assertEqual(obs(step), [("recording", {"action": "stop"})])
 
+
+class AimingTheCameras(unittest.TestCase):
+    """START SHOW swings each gimbal camera back to its saved shot (Dec 1 2026: two of them)."""
+
+    def aims(self):
+        return [o["url"] for conn, name, o in [(a["connectionId"], a["definitionId"],
+                {k: v["value"] for k, v in a["options"].items()}) for a in deck.record(True)]
+                if conn == deck.HTTP]
+
+    def test_the_stage_camera_is_aimed_and_the_crowd_camera_only_once_it_has_an_address(self):
+        before = deck.CROWD_CAMERA_URL
+        try:
+            deck.CROWD_CAMERA_URL = None
+            self.assertEqual(self.aims(), [deck.CAMERA_URL + "/ptz/preset"])
+            deck.CROWD_CAMERA_URL = "http://192.168.86.200/camera/sdk"
+            self.assertEqual(self.aims(), [deck.CAMERA_URL + "/ptz/preset",
+                                           "http://192.168.86.200/camera/sdk/ptz/preset"])
+        finally:
+            deck.CROWD_CAMERA_URL = before
+
+
 if __name__ == "__main__":
     unittest.main()
