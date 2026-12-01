@@ -40,6 +40,7 @@ import os
 import socket
 import struct
 import sys
+import time
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -94,11 +95,19 @@ def ask_camera(ip, timeout=1.5):
 
 
 def scan(ask=ask_camera):
-    """Every OBSBOT on the club network: {serial: address}."""
+    """Every OBSBOT on the club network: {serial: [its addresses]}.
+
+    One camera can answer on two addresses at once. On Dec 1 2026 the stage camera answered
+    on both .27 and .48, and keeping only one of them made it look like a camera OBS had
+    never seen. So every address is kept."""
     ips = [f"{SUBNET}{n}" for n in range(1, 255)]
     with concurrent.futures.ThreadPoolExecutor(max_workers=64) as pool:
         answers = list(pool.map(ask, ips))
-    return {serial: ip for ip, serial in zip(ips, answers) if serial}
+    found = {}
+    for ip, serial in zip(ips, answers):
+        if serial:
+            found.setdefault(serial, []).append(ip)
+    return found
 
 
 def url_host(url):
@@ -120,14 +129,14 @@ def url_with_host(url, ip):
 def work_out_roles(found, saved, stage_ip):
     """Which serial is the stage camera and which the crowd camera.
 
-    found    {serial: address} from the scan
+    found    {serial: [addresses]} from the scan
     saved    {"stage": serial, "crowd": serial} from the last run (either may be missing)
     stage_ip the address OBS's stage input uses right now
     """
     roles = {k: v for k, v in (saved or {}).items() if k in ("stage", "crowd") and v}
     if "stage" not in roles:
-        for serial, ip in found.items():
-            if ip == stage_ip:
+        for serial, ips in found.items():
+            if stage_ip in ips:
                 roles["stage"] = serial
     if "crowd" not in roles:
         others = [s for s in found if s != roles.get("stage")]
@@ -360,7 +369,7 @@ def _copy_place(obs, from_scene, to_scene, say):
         say(f'  left at OBS\'s own size in "{to_scene}" ({e})')
 
 
-def repoint(obs, found, roles, dry_run=False, say=print):
+def repoint(obs, found, roles, dry_run=False, say=print, pause=time.sleep):
     """After an address moved: set each camera's input in OBS to where that camera is now."""
     if obs.call("GetRecordStatus").get("outputActive"):
         raise ObsError("OBS is recording. Nothing is changed during a show; run this after.")
@@ -374,14 +383,21 @@ def repoint(obs, found, roles, dry_run=False, say=print):
             say(f"The {role} camera is not answering on the network. Is it switched on?")
             continue
         settings = obs.call("GetInputSettings", inputName=name)["inputSettings"]
-        if url_host(settings.get("input") or "") == found[serial]:
-            say(f"The {role} camera is where OBS expects it ({found[serial]}).")
+        now = url_host(settings.get("input") or "")
+        if now in found[serial]:
+            say(f"The {role} camera is where OBS expects it ({now}).")
             continue
-        new = url_with_host(settings["input"], found[serial])
-        say(("would point" if dry_run else "pointing") + f' "{name}" at {found[serial]}')
+        ip = found[serial][0]
+        new = url_with_host(settings["input"], ip)
+        say(("would point" if dry_run else "pointing") + f' "{name}" at {ip}')
         if not dry_run:
             obs.call("SetInputSettings", inputName=name, inputSettings={"input": new}, overlay=True)
-        changed.append((role, found[serial]))
+            # The first try can leave OBS showing nothing (seen Dec 1 2026); the same
+            # settings a second time reopen the stream.
+            pause(3)
+            if obs.call("GetMediaInputStatus", inputName=name).get("mediaState") != "OBS_MEDIA_STATE_PLAYING":
+                obs.call("SetInputSettings", inputName=name, inputSettings={"input": new}, overlay=True)
+        changed.append((role, ip))
     if changed:
         say("The deck aims each camera by address too. If an address changed, tell Claude so "
             "the deck gets the new one, and give the camera a reserved address on the router.")
@@ -423,14 +439,14 @@ def main(argv=None):
             return 1
     roles = work_out_roles(found, load_roles(), stage_ip)
     names = {v: k for k, v in roles.items()}
-    for serial, ip in sorted(found.items(), key=lambda kv: kv[1]):
-        print(f"  {ip}  {names.get(serial, 'not placed yet')} camera  (serial ends {serial[-4:]})")
+    for serial, ips in sorted(found.items(), key=lambda kv: kv[1]):
+        print(f"  {' and '.join(ips)}  {names.get(serial, 'not placed yet')} camera  (serial ends {serial[-4:]})")
     if args.what == "find":
         return 0
 
     try:
         if args.what == "add":
-            ip = args.ip or found.get(roles.get("crowd"))
+            ip = args.ip or (found.get(roles.get("crowd")) or [None])[0]
             if not ip:
                 print("Can't tell which camera is the new one. Run 'find', then 'add --ip <its address>'.")
                 return 1
