@@ -3,8 +3,8 @@
 # "Sisyphus backup", which pulls this file from main first, so a fix here
 # reaches the PC without anyone touching it. backup/setup.ps1 sets it up.
 #
-# What it keeps, as restic snapshots on the PC's second drive (the 2 TB
-# Seagate, D:): the show recordings and clips, the OBS and Companion
+# What it keeps, as restic snapshots in C:\SisyphusBackup\restic (the PC's 2 TB
+# second drive still has no partition): the show recordings and clips, the OBS and Companion
 # settings, the Companion backups in Downloads, a copy of this repo and a
 # dump of the staff database. Since Nov 30 2026 the same snapshots are also
 # copied to the NAS (see "A second copy on the NAS" below).
