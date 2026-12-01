@@ -937,6 +937,10 @@ def stage_keys():
 # The OBSBOT Tail 2 stage camera. It came back from the Nov 30 2026 power cut at .27
 # (it was .31). Its address moves until the router gives it a fixed one.
 CAMERA_URL = "http://192.168.86.27/camera/sdk"
+# The second OBSBOT Tail 2, the crowd camera behind the stage (it arrived Nov 30 2026).
+# None until it is on the network and its "Crowd" shot is saved as its preset 1; then put
+# its address here (like the line above) and START SHOW aims it too.
+CROWD_CAMERA_URL = None
 
 
 # The one OBS scene a show is recorded on: both cameras, and the only scene with the room's
@@ -951,14 +955,15 @@ def record(on):
     """OBS module v4 "Scene - Set Program Scene" and "Recording - Controls". Start first puts
     OBS on the show scene (see OBS_SHOW_SCENE), then starts the recording, and also points the
     camera at its Stage preset (preset 1, id 0), which undoes any drift: on Nov 8 it followed
-    a front table all show."""
+    a front table all show. The crowd camera, once it has an address, is aimed the same way."""
     if not on:
         return [action(OBS, "recording", action="stop")]
-    return [action(OBS, "set_scene", scene=OBS_SHOW_SCENE),
-            action(OBS, "recording", action="start"),
-            action(HTTP, "put", url=f"{CAMERA_URL}/ptz/preset", body='{"operation":"call","id":0}', header="",
-                   contenttype="application/json", jsonResultDataVariable="", result_stringify=True,
-                   statusCodeVariable="")]
+    return ([action(OBS, "set_scene", scene=OBS_SHOW_SCENE),
+             action(OBS, "recording", action="start")]
+            + [action(HTTP, "put", url=f"{url}/ptz/preset", body='{"operation":"call","id":0}', header="",
+                      contenttype="application/json", jsonResultDataVariable="", result_stringify=True,
+                      statusCodeVariable="")
+               for url in (CAMERA_URL, CROWD_CAMERA_URL) if url])
 
 
 def look_daytime():
