@@ -18,6 +18,7 @@ class PretendObs:
 
     def __init__(self, recording=False):
         self.recording = recording
+        self.stuck_once = False
         self.inputs = {"Media": {"kind": "ffmpeg_source",
                                  "settings": {"input": STAGE_URL, "is_local_file": False,
                                               "ffmpeg_options": "rtsp_transport=tcp", "hw_decode": False}},
@@ -50,6 +51,10 @@ class PretendObs:
         if request == "GetInputSettings":
             i = self.inputs[d["inputName"]]
             return {"inputSettings": dict(i["settings"]), "inputKind": i["kind"]}
+        if request == "GetMediaInputStatus":
+            self.asked_state = getattr(self, "asked_state", 0) + 1
+            return {"mediaState": "OBS_MEDIA_STATE_ENDED" if self.stuck_once and self.asked_state == 1
+                    else "OBS_MEDIA_STATE_PLAYING"}
         if request == "SetInputSettings":
             self.inputs[d["inputName"]]["settings"].update(d["inputSettings"])
             return {}
@@ -158,24 +163,33 @@ class AddTheCrowdCamera(unittest.TestCase):
         with self.assertRaises(showcam.ObsError):
             showcam.add_crowd_cam(obs, "192.168.86.40", say=quiet)
         with self.assertRaises(showcam.ObsError):
-            showcam.repoint(obs, {"A": "192.168.86.99"}, {"stage": "A"}, say=quiet)
+            showcam.repoint(obs, {"A": ["192.168.86.99"]}, {"stage": "A"}, say=quiet)
         self.assertEqual(obs.changes, [])
 
 
 class TellingTheCamerasApart(unittest.TestCase):
     def test_the_camera_obs_already_uses_is_the_stage_camera(self):
-        found = {"OLD1": "192.168.86.27", "NEW2": "192.168.86.40"}
+        found = {"OLD1": ["192.168.86.27"], "NEW2": ["192.168.86.40"]}
         self.assertEqual(showcam.work_out_roles(found, {}, "192.168.86.27"), {"stage": "OLD1", "crowd": "NEW2"})
 
+    def test_a_camera_answering_on_two_addresses_is_still_one_camera(self):
+        # Dec 1 2026: the stage camera answered on .27 and .48 and was taken for a stranger.
+        answers = {"192.168.86.27": "OLD1", "192.168.86.48": "OLD1", "192.168.86.40": "NEW2"}
+        found = showcam.scan(ask=answers.get)
+        self.assertEqual(found, {"OLD1": ["192.168.86.27", "192.168.86.48"], "NEW2": ["192.168.86.40"]})
+        self.assertEqual(showcam.work_out_roles(found, {}, "192.168.86.27"), {"stage": "OLD1", "crowd": "NEW2"})
+        obs = PretendObs()
+        self.assertEqual(showcam.repoint(obs, found, {"stage": "OLD1"}, say=quiet, pause=quiet), [])
+
     def test_once_written_down_an_address_change_does_not_swap_them(self):
-        found = {"OLD1": "192.168.86.40", "NEW2": "192.168.86.27"}   # they traded addresses
+        found = {"OLD1": ["192.168.86.40"], "NEW2": ["192.168.86.27"]}   # they traded addresses
         saved = {"stage": "OLD1", "crowd": "NEW2"}
         self.assertEqual(showcam.work_out_roles(found, saved, "192.168.86.27"), saved)
 
     def test_it_does_not_guess_when_it_cannot_tell(self):
-        found = {"A": "192.168.86.50", "B": "192.168.86.51"}
+        found = {"A": ["192.168.86.50"], "B": ["192.168.86.51"]}
         self.assertEqual(showcam.work_out_roles(found, {}, "192.168.86.27"), {})
-        three = {"OLD1": "192.168.86.27", "B": "192.168.86.51", "C": "192.168.86.52"}
+        three = {"OLD1": ["192.168.86.27"], "B": ["192.168.86.51"], "C": ["192.168.86.52"]}
         self.assertEqual(showcam.work_out_roles(three, {}, "192.168.86.27"), {"stage": "OLD1"})
 
     def test_the_serial_is_found_wherever_the_camera_puts_it(self):
@@ -186,15 +200,18 @@ class TellingTheCamerasApart(unittest.TestCase):
 
     def test_scanning_keeps_only_addresses_where_a_camera_answered(self):
         answers = {"192.168.86.27": "OLD1", "192.168.86.40": "NEW2"}
-        self.assertEqual(showcam.scan(ask=answers.get), {"OLD1": "192.168.86.27", "NEW2": "192.168.86.40"})
+        self.assertEqual(showcam.scan(ask=answers.get), {"OLD1": ["192.168.86.27"], "NEW2": ["192.168.86.40"]})
 
 
 class AfterAnAddressMoved(unittest.TestCase):
     def test_each_input_follows_its_own_camera(self):
         obs = PretendObs()
         showcam.add_crowd_cam(obs, "192.168.86.40", say=quiet)
-        found = {"OLD1": "192.168.86.31", "NEW2": "192.168.86.40"}    # the stage camera moved
-        changed = showcam.repoint(obs, found, {"stage": "OLD1", "crowd": "NEW2"}, say=quiet)
+        found = {"OLD1": ["192.168.86.31"], "NEW2": ["192.168.86.40"]}    # the stage camera moved
+        obs.stuck_once = True      # the first try leaves OBS with no picture
+        changed = showcam.repoint(obs, found, {"stage": "OLD1", "crowd": "NEW2"}, say=quiet, pause=quiet)
+        self.assertEqual([c[0] for c in obs.changes if c[1].get("inputName") == "Media"],
+                         ["SetInputSettings", "SetInputSettings"])   # so it is applied a second time
         self.assertEqual(changed, [("stage", "192.168.86.31")])
         self.assertEqual(obs.inputs["Media"]["settings"]["input"], "rtsp://192.168.86.31/stream1")
         self.assertEqual(obs.inputs["Crowd cam"]["settings"]["input"], "rtsp://192.168.86.40/stream1")
