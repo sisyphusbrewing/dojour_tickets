@@ -167,7 +167,20 @@ GREEN_ROOM_SCENES = {
         "Green Room 1": (90, {"rgb": 0xFF00C8}), "Green Room 2": (90, {"rgb": 0x00D0FF}),
         "Elbow Lamp": (80, {"rgb": 0xFFD000}), "Marks lamp": (80, {"rgb": 0x7A30FF}), "Small lamp": (80, {"rgb": 0x30FF60}),
         "Floor lamp": (90, {"rgb": [0xFF0000, 0xFFD000, 0x00D0FF, 0xFF00C8]})}),
+    # The chocolate factory (Sam, Dec 2 2026: "Do a Willy wonka vibe for in there right now", then
+    # "I think Willy wonka mixed with Sisyphus is the brand now"): the purple coat, the golden
+    # ticket, bubblegum, candy teal and orange.
+    "wonka": ("WONKA", 0x7A1FD0, {
+        "Green Room 1": (80, {"rgb": 0x7A1FD0}), "Green Room 2": (85, {"rgb": 0xFFB800}),
+        "Elbow Lamp": (75, {"rgb": 0xFF2D9A}), "Marks lamp": (75, {"rgb": 0x00C8B0}), "Small lamp": (70, {"rgb": 0xFF5A00}),
+        "Floor lamp": (85, {"rgb": [0x7A1FD0, 0xFF2D9A, 0xFFB800, 0x00C8B0]})}),
 }
+# SEXY is a trap (Sam, Dec 2 2026: "One of the moods is sexy and if someone dials that it's like
+# warning warning pervert alert"). The key looks like any other. Press it and the room goes low
+# and red for a moment, then every light flashes like an alarm and the room lands on BRIGHT.
+SEXY_BAIT = (25, {"rgb": 0xFF1040})
+SEXY_BAIT_MS = 2500   # how long it lets you think it worked
+SEXY_FLASH_MS = 900   # each half of the alarm flash
 # Storage Closet bulb (H14C0, Sam added it Nov 19 2026). Sam: "Red at full brightness for preshow and
 # then during show drop to a brightness where you can still see a little but it's red". By day it is a
 # plain work light; ALL OFF turns it off at close.
@@ -831,6 +844,33 @@ def green_room(scene):
     return acts + state
 
 
+def wait(ms):
+    """Hold the rest of a key's actions back for this long."""
+    return action(INTERNAL, "wait", time=ms)
+
+
+def green_sexy():
+    """The trap: low red, then the alarm (full, dim, full), then plain bright white. Seven
+    commands to each light in all, so Govee keeps up."""
+    lights = [*GREEN_ROOM_BULBS.values(), GREEN_ROOM_FLOOR_LAMP]
+
+    def all_lights(kind, instance, value):
+        return [govee(None, kind, instance, value, sku=sku, device=d) for sku, d in lights]
+
+    return ([set_var("green_look", "sexy")]
+            + [a for sku, d in lights for a in bulb_look(*SEXY_BAIT, sku, d)]
+            + [wait(SEXY_BAIT_MS)] + all_lights("range", "brightness", 100)
+            + [wait(SEXY_FLASH_MS)] + all_lights("range", "brightness", 5)
+            + [wait(SEXY_FLASH_MS)] + all_lights("range", "brightness", 100)
+            + [wait(SEXY_FLASH_MS)] + all_lights("color_setting", "colorTemperatureK", 4000)
+            + [set_var("green_look", "bright")])
+
+
+def green_sexy_key():
+    return button("SEXY", bgcolor=GREY, press=green_sexy(),
+                  feedbacks=[when("$(custom:green_look) == 'sexy'", bgcolor=RED, color=WHITE, text="PERVERT\\nALERT")])
+
+
 def green_scene_key(scene):
     text, lit, _ = GREEN_ROOM_SCENES[scene]
     return button(text, bgcolor=GREY, press=green_room(scene),
@@ -1388,8 +1428,10 @@ def green_room_page():
     scenes = ["warm", "bright", "sisyphus", "show", "sunset", "late", "green"]
     controls = {(0, 0): button("BACK", bgcolor=BACK_GREY, press=[go(PAGE_LIGHTS)]),
                 **{spot: green_scene_key(scene) for spot, scene in zip(spots, scenes)},
-                # mic and music stay on their knobs; the other two screen spots are PARTY and OFF
-                **{spot: main[spot] for spot in ((2, 0), (3, 0), (2, 1), (3, 1))},
+                # the four screen spots are WONKA, SEXY, PARTY and OFF; mic and music stay on
+                # their knobs underneath, as on every page
+                (2, 0): green_scene_key("wonka"), (2, 1): green_sexy_key(),
+                **{spot: main[spot] for spot in ((3, 0), (3, 1))},
                 (2, 2): green_scene_key("party"),
                 (2, 3): green_off_key()}
     return {"name": "GREEN ROOM", "controls": controls}

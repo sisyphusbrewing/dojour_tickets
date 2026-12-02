@@ -81,6 +81,40 @@ class Scenes(unittest.TestCase):
             self.assertEqual(sent, green_only(sent), scene)
 
 
+class TheSexyTrap(unittest.TestCase):
+    """SEXY is a joke key: red for a moment, an alarm flash, then plain bright white."""
+
+    def steps(self):
+        """The Govee commands between each wait, and the waits."""
+        parts, waits = [[]], []
+        for a in deck.green_sexy():
+            if a["definitionId"] == "wait":
+                waits.append(a["options"]["time"]["value"])
+                parts.append([])
+            else:
+                parts[-1].append(a)
+        return [govee_sent(p) for p in parts], waits
+
+    def test_it_baits_then_flashes_then_ends_bright(self):
+        (bait, up, down, up_again, white), waits = self.steps()
+        self.assertEqual(waits, [deck.SEXY_BAIT_MS] + [deck.SEXY_FLASH_MS] * 3)
+        self.assertEqual({d for d, _, _ in bait}, GREEN_IDS)
+        self.assertIn(("colorRgb", deck.SEXY_BAIT[1]["rgb"]), {(i, v) for _, i, v in bait})
+        for part, value in ((up, 100), (down, 5), (up_again, 100)):
+            self.assertEqual(sorted(part), sorted((d, "brightness", value) for d in GREEN_IDS))
+        self.assertEqual(sorted(white), sorted((d, "colorTemperatureK", 4000) for d in GREEN_IDS))
+
+    def test_the_deck_ends_up_saying_bright(self):
+        names = [a["options"]["value"]["value"] for a in deck.green_sexy()
+                 if a["options"].get("name", {}).get("value") == "green_look"]
+        self.assertEqual(names, ["sexy", "bright"])
+
+    def test_no_light_gets_more_than_seven_commands(self):
+        sent = govee_sent(deck.green_sexy())
+        for device in GREEN_IDS:
+            self.assertLessEqual(len([s for s in sent if s[0] == device]), 7)
+
+
 class OnTheDeck(unittest.TestCase):
     def test_every_scene_has_a_key_and_there_is_an_off(self):
         page = deck.PAGES[deck.PAGE_GREEN]["controls"]
@@ -90,7 +124,7 @@ class OnTheDeck(unittest.TestCase):
                 opts = {k: v["value"] for k, v in a["options"].items()}
                 if opts.get("name") == "green_look":
                     on_page.add(opts["value"])
-        self.assertEqual(on_page, set(deck.GREEN_ROOM_SCENES) | {"off"})
+        self.assertEqual(on_page, set(deck.GREEN_ROOM_SCENES) | {"off", "sexy"})
 
     def test_lights_page_opens_it_and_back_returns(self):
         opens = [a["options"]["page"]["value"] for a in press(control(deck.PAGE_LIGHTS, 2, 3))]
