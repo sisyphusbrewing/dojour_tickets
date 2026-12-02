@@ -114,6 +114,60 @@ TAPROOM_LOOK = {
     **{f"Pinball {n}": (35, {"rgb": EDISON}) for n in range(1, 3)},
     "Shuffleboard 3": (55, {"rgb": EDISON}),  # Sam, Nov 20 2026: "let's have that match the rest"
 }
+# The green room, the comics' room backstage (Sam put Govee lights in on Dec 1 2026: "Govee
+# lights are all in the green room" and "Let's come up with a variety of scenes"). Five bulbs
+# and a floor lamp whose column is eight segments, bottom to top. Same cloud API and key.
+GREEN_ROOM_BULBS = {
+    "Green Room 1": ("H14C0", "02:AE:7C:E8:B1:1F:6F:98"),
+    "Green Room 2": ("H14C0", "05:38:D4:05:92:C9:75:94"),
+    "Elbow Lamp": ("H14C0", "02:A8:7C:E8:B1:26:F2:C4"),
+    "Marks lamp": ("H14C0", "02:E8:7C:E8:B1:27:2B:94"),
+    "Small lamp": ("H14C0", "0C:BB:7C:E8:B1:25:A6:18"),
+}
+GREEN_ROOM_FLOOR_LAMP = ("H16B0", "48:F6:FD:FF:B7:16:43:83")
+FLOOR_LAMP_SEGMENTS = 8
+_GR_MAIN = ("Green Room 1", "Green Room 2")
+_GR_LAMPS = ("Elbow Lamp", "Marks lamp", "Small lamp")
+
+
+def _green_scene(main, lamps, floor):
+    """A scene where the two "Green Room" bulbs share one setting and the three lamps another.
+    Each setting is (brightness %, colour). The floor lamp's colour may be a list of four
+    colours, bottom to top, each taking a quarter of its column (four, not eight, to keep
+    the number of commands one key sends to one lamp small)."""
+    return {**{b: main for b in _GR_MAIN}, **{b: lamps for b in _GR_LAMPS}, "Floor lamp": floor}
+
+
+# The scenes, a first pass for Sam to change. Each is (words on the key, the key's colour while
+# it is on, what every light does). A new scene is one new entry here and one new key on
+# green_room_page().
+GREEN_ROOM_SCENES = {
+    # The everyday one: the same golden filament glow as the bar.
+    "warm": ("WARM\\nUP", 0xB06000, _green_scene((60, {"rgb": EDISON}), (45, {"rgb": EDISON}), (55, {"rgb": EDISON}))),
+    # Everything white and full: finding a contact lens, cleaning up, checking your teeth.
+    "bright": ("BRIGHT", 0x8A8A8A, _green_scene((100, {"kelvin": 4000}), (100, {"kelvin": 4000}), (100, {"kelvin": 4000}))),
+    # Our blue overhead, warm lamps under it, and the floor lamp fading from blue up to gold.
+    "sisyphus": ("SISYPHUS", 0x2A4FD0, _green_scene((70, {"rgb": ENTRY_BLUE}), (50, {"rgb": EDISON}),
+                                                   (70, {"rgb": [ENTRY_BLUE, 0x5A6FC0, 0xC09A70, EDISON]}))),
+    # Low and calm while the show is on, like the wings of a theatre: deep blue above, a little gold to see by.
+    "show": ("SHOW\\nTIME", 0x1A2E8A, _green_scene((20, {"rgb": 0x1A2E8A}), (20, {"rgb": EDISON}), (20, {"rgb": 0x1A2E8A}))),
+    # Red, orange and purple, like the hallway's sunset.
+    "sunset": ("SUNSET", 0xC04A10, {
+        "Green Room 1": (70, {"rgb": 0xFF4500}), "Green Room 2": (60, {"rgb": 0x8A2BE2}),
+        "Elbow Lamp": (60, {"rgb": 0xFF8000}), "Marks lamp": (55, {"rgb": 0xFF2D6F}), "Small lamp": (50, {"rgb": 0xFF6A00}),
+        "Floor lamp": (70, {"rgb": [0x8A2BE2, 0xFF2D6F, 0xFF4500, 0xFF8000]})}),
+    # After the show: indigo overhead, amber lamps.
+    "late": ("LATE\\nNIGHT", 0x4B3FBF, _green_scene((30, {"rgb": 0x4B3FBF}), (40, {"rgb": 0xFF9A3C}),
+                                                     (35, {"rgb": [0x4B3FBF, 0x6A3CB8, 0x9A35A0, 0xC02A80]}))),
+    # It is called the green room.
+    "green": ("ACTUALLY\\nGREEN", 0x1F7A35, _green_scene((60, {"rgb": 0x00C040}), (50, {"rgb": 0x00C040}),
+                                                         (60, {"rgb": [0x008A30, 0x00C040, 0x60E840, 0xC0FF50]}))),
+    # Every light a different loud colour, standing still (the moving Govee scenes are too fast).
+    "party": ("PARTY", 0xC0307A, {
+        "Green Room 1": (90, {"rgb": 0xFF00C8}), "Green Room 2": (90, {"rgb": 0x00D0FF}),
+        "Elbow Lamp": (80, {"rgb": 0xFFD000}), "Marks lamp": (80, {"rgb": 0x7A30FF}), "Small lamp": (80, {"rgb": 0x30FF60}),
+        "Floor lamp": (90, {"rgb": [0xFF0000, 0xFFD000, 0x00D0FF, 0xFF00C8]})}),
+}
 # Storage Closet bulb (H14C0, Sam added it Nov 19 2026). Sam: "Red at full brightness for preshow and
 # then during show drop to a brightness where you can still see a little but it's red". By day it is a
 # plain work light; ALL OFF turns it off at close.
@@ -486,6 +540,7 @@ CUSTOM_VARIABLES = {
     "timer_t0": ("Comic clock: unix time the set started on the deck (0 = stopped)", 0),
     "timer_min": ("Comic clock: set length in minutes (the CLOCK knob)", CLOCK_DEFAULT_MIN),
     "timer_wrap": ("Comic clock: 1 while WRAP IT UP is on", 0),
+    "green_look": ("Green room scene pressed last (warm, bright, sisyphus, ... off)", "off"),
     "room_look": ("Which room look was pressed last: day, pre, show or off", "day"),
     "house_tables": ("House lights Tables level %, written by the house-lights service", 0),
     "house_bar": ("House lights Bar level %, written by the house-lights service", 0),
@@ -752,6 +807,41 @@ def closet(look):
     return bulb_look(*CLOSET_LOOK[look], *CLOSET)
 
 
+def green_room(scene):
+    """One green room scene on all six lights ("off" turns them off), remembered in green_look
+    so its key can light up."""
+    floor_sku, floor = GREEN_ROOM_FLOOR_LAMP
+    state = [set_var("green_look", scene)]
+    if scene == "off":
+        return [govee(None, "on_off", "powerSwitch", 0, sku=sku, device=d)
+                for sku, d in (*GREEN_ROOM_BULBS.values(), GREEN_ROOM_FLOOR_LAMP)] + state
+    look = GREEN_ROOM_SCENES[scene][2]
+    acts = [a for name, (sku, d) in GREEN_ROOM_BULBS.items() for a in bulb_look(*look[name], sku, d)]
+    level, colour = look["Floor lamp"]
+    if isinstance(colour.get("rgb"), list):
+        bands = colour["rgb"]
+        per = FLOOR_LAMP_SEGMENTS // len(bands)
+        acts += ([govee(None, "on_off", "powerSwitch", 1, sku=floor_sku, device=floor)]
+                 + [govee(None, "segment_color_setting", "segmentedColorRgb",
+                          {"segment": list(range(i * per, (i + 1) * per)), "rgb": rgb}, sku=floor_sku, device=floor)
+                    for i, rgb in enumerate(bands)]
+                 + [govee(None, "range", "brightness", level, sku=floor_sku, device=floor)])
+    else:
+        acts += bulb_look(level, colour, floor_sku, floor)
+    return acts + state
+
+
+def green_scene_key(scene):
+    text, lit, _ = GREEN_ROOM_SCENES[scene]
+    return button(text, bgcolor=GREY, press=green_room(scene),
+                  feedbacks=[when(f"$(custom:green_look) == '{scene}'", bgcolor=lit, color=WHITE, text=f"{text}\\non now")])
+
+
+def green_off_key():
+    return button("GREEN ROOM\\nOFF", bgcolor=GREY, press=green_room("off"),
+                  feedbacks=[when("$(custom:green_look) == 'off'", bgcolor=0x555555, color=WHITE, text="GREEN ROOM\\noff now")])
+
+
 def plugs(on, which=PLUGS):
     return [govee(None, "on_off", "powerSwitch", 1 if on else 0, sku="H5083", device=d) for d in which.values()]
 
@@ -989,7 +1079,7 @@ def look_show():
 
 def look_off():
     return ([govee(bulb, "on_off", "powerSwitch", 0) for bulb in HALL_BULBS]
-            + taproom(False) + closet("off") + sink("off") + plugs(False) + plugs(False, DAY_PLUGS) + [house("off")] + candles_set(False)
+            + taproom(False) + green_room("off") + closet("off") + sink("off") + plugs(False) + plugs(False, DAY_PLUGS) + [house("off")] + candles_set(False)
             + [stage("off")] + record(False) + clock_stop() + [set_var("room_look", "off")])
 
 
@@ -1079,7 +1169,7 @@ def music_fade_key():
 # The four knobs and the touch-screen tile above each: MIC, MUSIC, LIGHTS, CLOCK.
 # The same on HOME and SHOW, so a knob never changes what it does mid-night.
 # --------------------------------------------------------------------------
-PAGE_HOME, PAGE_SHOW, PAGE_END, PAGE_MIC, PAGE_MUSIC, PAGE_LIGHTS, PAGE_CLOCK, PAGE_BAR = 1, 2, 3, 4, 5, 6, 7, 8
+PAGE_HOME, PAGE_SHOW, PAGE_END, PAGE_MIC, PAGE_MUSIC, PAGE_LIGHTS, PAGE_CLOCK, PAGE_BAR, PAGE_GREEN = 1, 2, 3, 4, 5, 6, 7, 8, 9
 MIC = CHANNEL(1)  # the stage mic. Mics 2-4 are on the MIC page, each on its own knob.
 
 
@@ -1153,7 +1243,9 @@ def home_page():
         "controls": {
             # the night, left to right
             (0, 0): look_key("DAYTIME", "day", look_daytime(), 0xB08A2E),
-            (0, 1): look_key("PRE-SHOW", "pre", look_preshow(), 0x8A6400),
+            # PRE-SHOW also warms up the green room. Only this key does: END SHOW brings the
+            # pre-show look back too, and that must not change the scene the comics picked.
+            (0, 1): look_key("PRE-SHOW", "pre", look_preshow() + green_room("warm"), 0x8A6400),
             # If the show look is already on (the deck restarted mid-show), a tap only opens
             # the SHOW screen; it does not run the look again. The music fades out with the
             # lights, unless it was already faded out by hand (third choice).
@@ -1281,9 +1373,26 @@ def lights_page():
     for col, (zone, name) in enumerate((("tables", "TABLES"), ("bar", "BAR"))):
         controls[(2, col)] = dimmer_strip(zone, name)
         controls[(3, col)] = dimmer_knob(zone)
-    controls[(2, 2)] = button("CANDLES\\nON\\ntap", bgcolor=CANDLE_COLOR, press=candles_set(True))
-    controls[(2, 3)] = button("CANDLES\\nOFF\\ntap", bgcolor=DARK, press=candles_set(False))
+    # One CANDLES tap that flips them (the same key as HOME's) made room for the green room
+    # (Dec 1 2026); ON and OFF used to be two taps here.
+    controls[(2, 2)] = candles_key()
+    controls[(2, 3)] = button("GREEN\\nROOM\\n>", bgcolor=0x1F7A35, press=[go(PAGE_GREEN)])
     return {"name": "LIGHTS", "controls": controls}
+
+
+def green_room_page():
+    """LIGHTS > GREEN ROOM: one key per scene, lit while it is the one that is on. PRE-SHOW on
+    HOME sets WARM UP and ALL OFF turns the room off; in between whoever is at the deck picks."""
+    main = main_controls()
+    spots = [(0, 1), (0, 2), (0, 3), (1, 0), (1, 1), (1, 2), (1, 3)]
+    scenes = ["warm", "bright", "sisyphus", "show", "sunset", "late", "green"]
+    controls = {(0, 0): button("BACK", bgcolor=BACK_GREY, press=[go(PAGE_LIGHTS)]),
+                **{spot: green_scene_key(scene) for spot, scene in zip(spots, scenes)},
+                # mic and music stay on their knobs; the other two screen spots are PARTY and OFF
+                **{spot: main[spot] for spot in ((2, 0), (3, 0), (2, 1), (3, 1))},
+                (2, 2): green_scene_key("party"),
+                (2, 3): green_off_key()}
+    return {"name": "GREEN ROOM", "controls": controls}
 
 
 def clock_page():
@@ -1310,6 +1419,7 @@ PAGES = {
     PAGE_LIGHTS: lights_page(),
     PAGE_CLOCK: clock_page(),
     PAGE_BAR: bar_page(),
+    PAGE_GREEN: green_room_page(),
 }
 
 

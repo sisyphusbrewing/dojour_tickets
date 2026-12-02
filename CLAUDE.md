@@ -429,6 +429,14 @@ Dojour gotchas, learned the hard way:
   aims each camera by address (`CAMERA_URL`, `CROWD_CAMERA_URL` in
   `build_companion_config.py`), so the cameras need reserved addresses on the
   router. Checks: `test_showcam.py`.
+- **Green room lights** (Sam, Dec 1 2026: "Govee lights are all in the green
+  room" and "Let's come up with a variety of scenes"). Five Govee bulbs and a
+  floor lamp, on the same Govee cloud API as the taproom bulbs. The scenes are
+  `GREEN_ROOM_SCENES` in `av/companion/build_companion_config.py`: a new scene
+  is one entry there and one key on `green_room_page()`. On the deck: LIGHTS >
+  GREEN ROOM. PRE-SHOW on HOME sets WARM UP and ALL OFF turns the room off;
+  starting and ending a show leave the comics' pick alone. Checks:
+  `test_deck_green_room.py`.
 - **Wyze cameras** (Sam, Nov 20 2026: "Do Wyze cams integrate?" ... "Yeah set
   that up"). `av/cams/setup.ps1` installs go2rtc on the office PC (one Windows
   program, no Docker; it talks to the cameras directly on the club network).
@@ -505,7 +513,7 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    in dry-run mode if it has one, open the page in Playwright on desktop and
    phone width, or query the data that should have changed. Say what you
    checked. "Should work" is not done.
-3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam`
+3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam`
    (`pip install requests icalendar recurring-ical-events` first).
    They also run on every pull request. Tests must not depend on today's date;
    build show dates relative to now. Never skip or delete a test to go green.
