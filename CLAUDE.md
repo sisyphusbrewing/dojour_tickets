@@ -437,7 +437,8 @@ Dojour gotchas, learned the hard way:
   GREEN ROOM. PRE-SHOW on HOME sets WARM UP and ALL OFF turns the room off;
   starting and ending a show leave the comics' pick alone. SEXY is a joke
   key on purpose (Sam, Dec 2 2026: "warning warning pervert alert"): red for a
-  moment, an alarm flash, then plain bright white. Checks:
+  moment, an alarm flash, then plain bright white. It does nothing while the
+  show look is on (Sam: it "doesn't work during shows"). Checks:
   `test_deck_green_room.py`.
 - **Wyze cameras** (Sam, Nov 20 2026: "Do Wyze cams integrate?" ... "Yeah set
   that up"). `av/cams/setup.ps1` installs go2rtc on the office PC (one Windows

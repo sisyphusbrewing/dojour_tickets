@@ -131,6 +131,14 @@ class TheSexyTrap(unittest.TestCase):
                  if a["options"].get("name", {}).get("value") == "green_look"]
         self.assertEqual(names, ["sexy", "bright"])
 
+    def test_it_does_nothing_while_a_show_is_on(self):
+        # Sam, Dec 2 2026: the alarm must not go off backstage in the middle of a show.
+        key = control(deck.PAGE_GREEN, 2, 1)
+        self.assertEqual(key["options"]["stepExpression"], deck.SHOW_IS_ON_STEP)
+        normal, during_show = (press(key, step) for step in sorted(key["steps"], key=int))
+        self.assertEqual(govee_sent(normal), govee_sent(deck.green_sexy()))
+        self.assertEqual(during_show, [])
+
     def test_no_light_gets_more_than_seven_commands(self):
         sent = govee_sent(deck.green_sexy())
         for device in GREEN_IDS:

@@ -882,8 +882,13 @@ def green_sexy():
 
 
 def green_sexy_key():
-    return button("SEXY", bgcolor=GREY, press=green_sexy(),
-                  feedbacks=[when("$(custom:green_look) == 'sexy'", bgcolor=RED, color=WHITE, text="PERVERT\\nALERT")])
+    """SEXY does nothing while the show look is on (Sam, Dec 2 2026: "We can also make sure
+    the sexy/pervert alert mode doesn't work during shows"): an alarm flash and full white
+    backstage would spill into the room. The key says so instead."""
+    return button("SEXY", bgcolor=GREY, steps=[green_sexy(), []],
+                  step_expression=SHOW_IS_ON_STEP,
+                  feedbacks=[when("$(custom:green_look) == 'sexy'", bgcolor=RED, color=WHITE, text="PERVERT\\nALERT"),
+                             when(look_is("show"), bgcolor=DARK, color=WHITE, text="SEXY\\nnot during\\nthe show")])
 
 
 def green_scene_key(scene):
