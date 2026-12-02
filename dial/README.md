@@ -27,10 +27,14 @@ right key on the deck that is really built.
 ## Parts
 
 - Seeed XIAO ESP32C3 (the brains; USB-C for power)
-- 12-position rotary switch, 1 pole, panel mount (NKK MRK112-A or the like),
-  with its stop set to all 12 positions
-- 30 mm arcade button with a light in it (Adafruit 3487-3491)
-- A small piezo buzzer (the plain kind with no circuit of its own)
+- 12-position rotary switch, 1 pole, panel mount, solder lugs: Electroswitch
+  C5P0112N-A (DigiKey 451-1027-ND), with its stop set to all 12 positions.
+  DigiKey's page says a 1/4 inch (6.35 mm) shaft with a flat, 14.3 mm long,
+  a 9.8 mm hole in the panel and 20 mm of body behind it. Measure the real
+  one before drawing the plate.
+- 30 mm arcade button with a light in it (Adafruit 3488, yellow; 30 mm hole)
+- A small piezo buzzer, the plain kind with no circuit of its own (TDK
+  PS1240P02BT)
 - Eleven 1k resistors, one 4.7k, one more 1k, and one small NPN transistor
   (2N3904 or 2N2222) for the button's light
 - A USB-C cable and any 5 V phone charger
