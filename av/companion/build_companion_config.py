@@ -938,9 +938,9 @@ def stage_keys():
 # (it was .31). Its address moves until the router gives it a fixed one.
 CAMERA_URL = "http://192.168.86.27/camera/sdk"
 # The second OBSBOT Tail 2, the crowd camera behind the stage (it arrived Nov 30 2026).
-# None until it is on the network and its "Crowd" shot is saved as its preset 1; then put
-# its address here (like the line above) and START SHOW aims it too.
-CROWD_CAMERA_URL = None
+# On the network since Dec 1 2026 at .76, with its crowd shot saved as its preset 1, so
+# START SHOW aims it too. Like the stage camera, its address can move until the router pins it.
+CROWD_CAMERA_URL = "http://192.168.86.76/camera/sdk"
 
 
 # The one OBS scene a show is recorded on: both cameras, and the only scene with the room's
