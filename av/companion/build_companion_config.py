@@ -221,12 +221,16 @@ TIMER_GREEN = 0x1F5F2E
 SUPABASE = "https://idsdwkubqnavkazlteis.supabase.co"
 SUPABASE_KEY = "sb_publishable_c77Jm5yL_nrOJmxxNe-_pg_mkvDHpJb"
 
-# Prints today's taproom menu on the office printer: Edge renders menu/print.html to a PDF, SumatraPDF
+# Prints today's taproom menu on the taproom printer: Edge renders menu/print.html to a PDF, SumatraPDF
 # prints it (winget installs it the first time). Plain cmd, no PowerShell and nothing downloaded and run,
 # because Defender flags the old "download a script and run it" PowerShell line as a virus (Oct 28 2026).
 # Files live in C:\Users\Public\sisyphus-menu (no spaces, so no quotes are needed). The ^& are escaped so
 # the outer cmd hands the whole chain to the detached `cmd /c` that shell_key starts.
+# The printer is named outright (Dec 2 2026). The key used to print to "the default printer", and Windows
+# on the office PC picks its own default: one print to the office Brother would have sent the menus there
+# without a word. This is the office PC's queue for the Brother at the front bar.
 MENU_COPIES = 5  # one press prints a stack for the bar (Sam, Oct 29 2026)
+MENU_PRINTER = "Brother DCP-L2640DW (Taproom 192.168.86.23)"
 _MENU = r"%PUBLIC%\sisyphus-menu"
 _SUMATRA = r"%LOCALAPPDATA%\SumatraPDF\SumatraPDF.exe"
 PRINT_MENU_COMMAND = " ^& ".join([
@@ -238,7 +242,7 @@ PRINT_MENU_COMMAND = " ^& ".join([
     " https://staff.sisyphusbrewing.com/menu/print.html?t=%RANDOM%",
     f"(if not exist {_SUMATRA} winget install -e --id SumatraPDF.SumatraPDF --silent"
     " --accept-package-agreements --accept-source-agreements)",
-    rf"{_SUMATRA} -print-to-default -print-settings noscale,{MENU_COPIES}x -silent {_MENU}\taproom-menu.pdf",
+    rf'{_SUMATRA} -print-to "{MENU_PRINTER}" -print-settings noscale,{MENU_COPIES}x -silent {_MENU}\taproom-menu.pdf',
 ])
 
 # --------------------------------------------------------------------------
