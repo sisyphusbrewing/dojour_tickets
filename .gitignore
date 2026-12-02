@@ -9,3 +9,5 @@ supabase/functions/ical-proxy/boards.ts
 # Gift card station: the club wifi password lives only on the station.
 station/include/secrets.h
 station/.pio/
+dial/include/secrets.h
+dial/.pio/
