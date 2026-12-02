@@ -81,6 +81,27 @@ class Scenes(unittest.TestCase):
             self.assertEqual(sent, green_only(sent), scene)
 
 
+class OneStepAtATime(unittest.TestCase):
+    """Govee drops or reorders commands that reach one light in the same instant, so a scene
+    goes out as: every light on, a pause, colours, a pause, brightness."""
+
+    def test_on_then_colour_then_brightness_with_pauses_between(self):
+        for scene in deck.GREEN_ROOM_SCENES:
+            parts = [[]]
+            for a in deck.green_room(scene):
+                if a["definitionId"] == "wait":
+                    self.assertEqual(a["options"]["time"]["value"], deck.GREEN_STEP_MS)
+                    parts.append([])
+                else:
+                    parts[-1].append(a)
+            on, colour, level = (govee_sent(p) for p in parts)
+            self.assertEqual({i for _, i, _ in on}, {"powerSwitch"}, scene)
+            self.assertLessEqual({i for _, i, _ in colour}, {"colorRgb", "colorTemperatureK", "segmentedColorRgb"}, scene)
+            self.assertEqual({i for _, i, _ in level}, {"brightness"}, scene)
+            for part in (on, colour, level):
+                self.assertEqual({d for d, _, _ in part}, GREEN_IDS, scene)
+
+
 class TheSexyTrap(unittest.TestCase):
     """SEXY is a joke key: red for a moment, an alarm flash, then plain bright white."""
 
@@ -96,8 +117,9 @@ class TheSexyTrap(unittest.TestCase):
         return [govee_sent(p) for p in parts], waits
 
     def test_it_baits_then_flashes_then_ends_bright(self):
-        (bait, up, down, up_again, white), waits = self.steps()
-        self.assertEqual(waits, [deck.SEXY_BAIT_MS] + [deck.SEXY_FLASH_MS] * 3)
+        (on, colour, level, up, down, up_again, white), waits = self.steps()
+        bait = on + colour + level
+        self.assertEqual(waits, [deck.GREEN_STEP_MS] * 2 + [deck.SEXY_BAIT_MS] + [deck.SEXY_FLASH_MS] * 3)
         self.assertEqual({d for d, _, _ in bait}, GREEN_IDS)
         self.assertIn(("colorRgb", deck.SEXY_BAIT[1]["rgb"]), {(i, v) for _, i, v in bait})
         for part, value in ((up, 100), (down, 5), (up_again, 100)):

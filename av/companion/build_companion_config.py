@@ -820,33 +820,48 @@ def closet(look):
     return bulb_look(*CLOSET_LOOK[look], *CLOSET)
 
 
-def green_room(scene):
-    """One green room scene on all six lights ("off" turns them off), remembered in green_look
-    so its key can light up."""
-    floor_sku, floor = GREEN_ROOM_FLOOR_LAMP
-    state = [set_var("green_look", scene)]
-    if scene == "off":
-        return [govee(None, "on_off", "powerSwitch", 0, sku=sku, device=d)
-                for sku, d in (*GREEN_ROOM_BULBS.values(), GREEN_ROOM_FLOOR_LAMP)] + state
-    look = GREEN_ROOM_SCENES[scene][2]
-    acts = [a for name, (sku, d) in GREEN_ROOM_BULBS.items() for a in bulb_look(*look[name], sku, d)]
-    level, colour = look["Floor lamp"]
-    if isinstance(colour.get("rgb"), list):
-        bands = colour["rgb"]
-        per = FLOOR_LAMP_SEGMENTS // len(bands)
-        acts += ([govee(None, "on_off", "powerSwitch", 1, sku=floor_sku, device=floor)]
-                 + [govee(None, "segment_color_setting", "segmentedColorRgb",
-                          {"segment": list(range(i * per, (i + 1) * per)), "rgb": rgb}, sku=floor_sku, device=floor)
-                    for i, rgb in enumerate(bands)]
-                 + [govee(None, "range", "brightness", level, sku=floor_sku, device=floor)])
-    else:
-        acts += bulb_look(level, colour, floor_sku, floor)
-    return acts + state
+# A key's commands all leave at the same instant, and Govee sometimes drops one or takes a
+# light's brightness before its colour: on Dec 2 2026 SHOW TIME left one bulb on the last
+# scene's colour and WONKA left the floor lamp at the last brightness. So a scene goes out
+# in three steps with a short pause between: every light on, then colours, then brightness.
+GREEN_STEP_MS = 400
 
 
 def wait(ms):
     """Hold the rest of a key's actions back for this long."""
     return action(INTERNAL, "wait", time=ms)
+
+
+def _green_set(look_for):
+    """On, colour, brightness for all six lights, a step at a time. `look_for(name)` gives
+    (brightness %, colour) for a light; the floor lamp's colour may be a list of bands."""
+    lights = [*GREEN_ROOM_BULBS.items(), ("Floor lamp", GREEN_ROOM_FLOOR_LAMP)]
+    on, colours, levels = [], [], []
+    for name, (sku, d) in lights:
+        level, colour = look_for(name)
+        on.append(govee(None, "on_off", "powerSwitch", 1, sku=sku, device=d))
+        if isinstance(colour.get("rgb"), list):
+            per = FLOOR_LAMP_SEGMENTS // len(colour["rgb"])
+            colours += [govee(None, "segment_color_setting", "segmentedColorRgb",
+                              {"segment": list(range(i * per, (i + 1) * per)), "rgb": rgb}, sku=sku, device=d)
+                        for i, rgb in enumerate(colour["rgb"])]
+        elif "rgb" in colour:
+            colours.append(govee(None, "color_setting", "colorRgb", colour["rgb"], sku=sku, device=d))
+        else:
+            colours.append(govee(None, "color_setting", "colorTemperatureK", colour["kelvin"], sku=sku, device=d))
+        levels.append(govee(None, "range", "brightness", level, sku=sku, device=d))
+    return on + [wait(GREEN_STEP_MS)] + colours + [wait(GREEN_STEP_MS)] + levels
+
+
+def green_room(scene):
+    """One green room scene on all six lights ("off" turns them off), remembered in green_look
+    so its key can light up."""
+    state = [set_var("green_look", scene)]
+    if scene == "off":
+        return [govee(None, "on_off", "powerSwitch", 0, sku=sku, device=d)
+                for sku, d in (*GREEN_ROOM_BULBS.values(), GREEN_ROOM_FLOOR_LAMP)] + state
+    look = GREEN_ROOM_SCENES[scene][2]
+    return state + _green_set(lambda name: look[name])
 
 
 def green_sexy():
@@ -858,7 +873,7 @@ def green_sexy():
         return [govee(None, kind, instance, value, sku=sku, device=d) for sku, d in lights]
 
     return ([set_var("green_look", "sexy")]
-            + [a for sku, d in lights for a in bulb_look(*SEXY_BAIT, sku, d)]
+            + _green_set(lambda name: SEXY_BAIT)
             + [wait(SEXY_BAIT_MS)] + all_lights("range", "brightness", 100)
             + [wait(SEXY_FLASH_MS)] + all_lights("range", "brightness", 5)
             + [wait(SEXY_FLASH_MS)] + all_lights("range", "brightness", 100)
