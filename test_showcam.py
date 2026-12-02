@@ -29,6 +29,7 @@ class PretendObs:
                                    "filterSettings": {"image_path": "C:/luts/21a.cube"}, "filterEnabled": False}],
                         "OBSBOT backup": [{"filterName": "Source Record", "filterKind": "source_record_filter",
                                            "filterSettings": {"path": "C:/Users/Sam/Videos/OBSBOT backup",
+                                                              "filename_formatting": "OBSBOT %CCYY-%MM-%DD",
                                                               "record_mode": 3, "encoder": "obs_x264"},
                                            "filterEnabled": True}]}
         self.scenes = {"Scene": ["Media", "Blackmagic"], "OBSBOT backup": ["Media"], "Blackmagic wide": ["Blackmagic"]}
@@ -120,16 +121,18 @@ class AddTheCrowdCamera(unittest.TestCase):
         (rec,) = obs.filters["Crowd cam backup"]
         self.assertEqual(rec["filterKind"], "source_record_filter")
         self.assertEqual(rec["filterSettings"]["path"], "C:/Users/Sam/Videos/Crowd cam backup")
+        self.assertEqual(rec["filterSettings"]["filename_formatting"], "Crowd cam %CCYY-%MM-%DD")
         self.assertEqual(rec["filterSettings"]["encoder"], "obs_x264")
         # And the stage camera's file still goes where it went.
         self.assertEqual(obs.filters["OBSBOT backup"][0]["filterSettings"]["path"],
                          "C:/Users/Sam/Videos/OBSBOT backup")
 
-    def test_its_color_filters_come_over_on_or_off_as_they_were(self):
+    def test_the_stage_cameras_color_filters_come_over_switched_off(self):
         obs = PretendObs()
         showcam.add_crowd_cam(obs, "192.168.86.40", say=quiet)
         self.assertEqual({f["filterName"]: f["filterEnabled"] for f in obs.filters["Crowd cam"]},
-                         {"Match to Blackmagic 22a": True, "Match to Blackmagic 21a": False})
+                         {"Match to Blackmagic 22a": False, "Match to Blackmagic 21a": False})
+        self.assertTrue(obs.filters["Media"][0]["filterEnabled"])   # the stage camera keeps its own
 
     def test_it_sits_under_everything_in_the_show_scene(self):
         obs = PretendObs()
@@ -137,11 +140,11 @@ class AddTheCrowdCamera(unittest.TestCase):
         self.assertEqual(obs.scenes["Scene"], ["Crowd cam", "Media", "Blackmagic"])
         self.assertEqual(obs.scenes["Crowd cam backup"], ["Crowd cam"])
 
-    def test_it_is_turned_like_the_stage_camera_without_the_parts_obs_refuses(self):
+    def test_it_is_not_given_the_stage_cameras_crop_or_turn(self):
+        # The two cameras send different shapes; the stage camera's crop cut this one to nothing.
         obs = PretendObs()
         showcam.add_crowd_cam(obs, "192.168.86.40", say=quiet)
-        self.assertEqual(obs.transforms[("Crowd cam backup", "Crowd cam")],
-                         {"rotation": 90.0, "scaleX": 0.5, "scaleY": 0.5})
+        self.assertNotIn("SetSceneItemTransform", [c[0] for c in obs.changes])
 
     def test_a_second_run_changes_nothing(self):
         obs = PretendObs()

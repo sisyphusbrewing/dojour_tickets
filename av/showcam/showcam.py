@@ -22,11 +22,14 @@ and any other OBSBOT it finds is the crowd camera. That list is kept on the PC o
 What "add" makes in OBS, copied from what the stage camera already has so the two are set
 up the same way:
   - an input "Crowd cam" with the stage camera's stream settings and the new address
-  - its color filters, copied from "Media" (same model of camera, so a fair first guess)
+  - the stage camera's color filters, copied but switched off (they were fitted to the
+    stage, and made the crowd blue and orange)
   - a scene "Crowd cam backup" holding it, with the same recording filter the scene
     "OBSBOT backup" has, writing to Videos\\Crowd cam backup
   - the camera tucked under the Blackmagic in the show scene, like the stage camera is,
-    so OBS keeps its stream open during a show
+    so OBS keeps its stream open during a show. It is left at OBS's own size: the two cameras
+    send different shapes (the stage one is turned on its side), so the stage camera's
+    crop and turn would cut the crowd picture away to nothing, as it did on Dec 1 2026
 
 It refuses to touch OBS while a recording is running: nothing changes during a show.
 It never changes anything that already exists; run it twice and the second run does nothing.
@@ -270,19 +273,6 @@ def swap_text(value, old, new):
     return value
 
 
-READ_ONLY_TRANSFORM = ("width", "height", "sourceWidth", "sourceHeight")
-
-
-def placeable(transform):
-    """A scene item's position as OBS will take it back: without the sizes OBS works out
-    itself, and without an empty box (OBS refuses a box 0 wide when there is no box)."""
-    t = {k: v for k, v in transform.items() if k not in READ_ONLY_TRANSFORM}
-    if t.get("boundsType") in (None, "OBS_BOUNDS_NONE"):
-        for k in ("boundsType", "boundsWidth", "boundsHeight", "boundsAlignment"):
-            t.pop(k, None)
-    return t
-
-
 def stage_address(obs):
     settings = obs.call("GetInputSettings", inputName=STAGE_INPUT)["inputSettings"]
     return url_host(settings.get("input") or "")
@@ -313,16 +303,15 @@ def add_crowd_cam(obs, crowd_ip, dry_run=False, say=print):
         do(f'add the input "{CROWD_INPUT}" at {crowd_ip}', "CreateInput",
            sceneName=CROWD_BACKUP_SCENE, inputName=CROWD_INPUT, inputKind=stage["inputKind"],
            inputSettings=settings, sceneItemEnabled=True)
-        if not dry_run:
-            _copy_place(obs, STAGE_BACKUP_SCENE, CROWD_BACKUP_SCENE, say)
-        # The stage camera's color filters, as a first guess for the same model of camera.
+        # The stage camera's color filters come over switched off. They were fitted to the
+        # stage under show lights; on the crowd they turned the picture blue and orange
+        # (Dec 2 2026). They are there to try, not to trust.
         for f in obs.call("GetSourceFilterList", sourceName=STAGE_INPUT)["filters"]:
-            do(f'copy the filter "{f["filterName"]}" ({"on" if f["filterEnabled"] else "off"})',
-               "CreateSourceFilter", sourceName=CROWD_INPUT, filterName=f["filterName"],
+            do(f'copy the filter "{f["filterName"]}", switched off', "CreateSourceFilter",
+               sourceName=CROWD_INPUT, filterName=f["filterName"],
                filterKind=f["filterKind"], filterSettings=f["filterSettings"])
-            if not f["filterEnabled"]:
-                do(f'  switch "{f["filterName"]}" off like the stage camera\'s', "SetSourceFilterEnabled",
-                   sourceName=CROWD_INPUT, filterName=f["filterName"], filterEnabled=False)
+            do(f'  switch "{f["filterName"]}" off', "SetSourceFilterEnabled",
+               sourceName=CROWD_INPUT, filterName=f["filterName"], filterEnabled=False)
 
     # 2. The recording filter on that scene: a file of its own whenever a show records.
     have = set()
@@ -336,7 +325,8 @@ def add_crowd_cam(obs, crowd_ip, dry_run=False, say=print):
         f = source[0]
         do(f'add the recording filter, saving to "{CROWD_BACKUP_SCENE}"', "CreateSourceFilter",
            sourceName=CROWD_BACKUP_SCENE, filterName=f["filterName"], filterKind=f["filterKind"],
-           filterSettings=swap_text(f["filterSettings"], STAGE_BACKUP_SCENE, CROWD_BACKUP_SCENE))
+           filterSettings=swap_text(swap_text(f["filterSettings"], STAGE_BACKUP_SCENE, CROWD_BACKUP_SCENE),
+                                    "OBSBOT", "Crowd cam"))   # the file's name too, not only its folder
         if not f["filterEnabled"]:
             do("  leave it off, as the stage camera's is off", "SetSourceFilterEnabled",
                sourceName=CROWD_BACKUP_SCENE, filterName=f["filterName"], filterEnabled=False)
@@ -348,25 +338,10 @@ def add_crowd_cam(obs, crowd_ip, dry_run=False, say=print):
                   "CreateSceneItem", sceneName=SHOW_SCENE, sourceName=CROWD_INPUT, sceneItemEnabled=True)
         if not dry_run:
             obs.call("SetSceneItemIndex", sceneName=SHOW_SCENE, sceneItemId=item["sceneItemId"], sceneItemIndex=0)
-            _copy_place(obs, SHOW_SCENE, SHOW_SCENE, say)
 
     if not done:
         say("Nothing to do: OBS already has the crowd camera set up.")
     return done
-
-
-def _copy_place(obs, from_scene, to_scene, say):
-    """Give the crowd camera the same size and turn the stage camera has in from_scene."""
-    try:
-        src = obs.call("GetSceneItemId", sceneName=from_scene, sourceName=STAGE_INPUT)["sceneItemId"]
-        dst = obs.call("GetSceneItemId", sceneName=to_scene, sourceName=CROWD_INPUT)["sceneItemId"]
-        transform = obs.call("GetSceneItemTransform", sceneName=from_scene, sceneItemId=src)["sceneItemTransform"]
-        obs.call("SetSceneItemTransform", sceneName=to_scene, sceneItemId=dst,
-                 sceneItemTransform=placeable(transform))
-        say(f'  sized and turned like the stage camera in "{from_scene}"')
-    except ObsError as e:
-        # Not worth stopping for: the picture is there, only its size on the canvas is OBS's own.
-        say(f'  left at OBS\'s own size in "{to_scene}" ({e})')
 
 
 def repoint(obs, found, roles, dry_run=False, say=print, pause=time.sleep):
