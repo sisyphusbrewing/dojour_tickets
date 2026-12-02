@@ -35273,8 +35273,8 @@
           "1": {
             "type": "button",
             "options": {
-              "stepProgression": "auto",
-              "stepExpression": "",
+              "stepProgression": "expression",
+              "stepExpression": "$(custom:room_look) == 'show' ? 2 : 1",
               "rotaryActions": false
             },
             "style": {
@@ -35305,6 +35305,24 @@
                   "bgcolor": 12582912,
                   "color": 16777215,
                   "text": "PERVERT\\nALERT"
+                }
+              },
+              {
+                "type": "feedback",
+                "id": "f1277",
+                "connectionId": "internal",
+                "definitionId": "check_expression",
+                "options": {
+                  "expression": {
+                    "value": "$(custom:room_look) == 'show'",
+                    "isExpression": false
+                  }
+                },
+                "isInverted": false,
+                "style": {
+                  "bgcolor": 2105376,
+                  "color": 16777215,
+                  "text": "SEXY\\nnot during\\nthe show"
                 }
               }
             ],
@@ -36976,6 +36994,15 @@
                 "options": {
                   "runWhileHeld": []
                 }
+              },
+              "1": {
+                "action_sets": {
+                  "down": [],
+                  "up": []
+                },
+                "options": {
+                  "runWhileHeld": []
+                }
               }
             },
             "localVariables": []
@@ -37001,7 +37028,7 @@
             "feedbacks": [
               {
                 "type": "feedback",
-                "id": "f1301",
+                "id": "f1302",
                 "connectionId": "internal",
                 "definitionId": "check_expression",
                 "options": {
@@ -37024,7 +37051,7 @@
                   "down": [
                     {
                       "type": "action",
-                      "id": "a1277",
+                      "id": "a1278",
                       "connectionId": "internal",
                       "definitionId": "custom_variable_set_value",
                       "options": {
@@ -37040,7 +37067,7 @@
                     },
                     {
                       "type": "action",
-                      "id": "a1278",
+                      "id": "a1279",
                       "connectionId": "http",
                       "definitionId": "post",
                       "options": {
@@ -37077,7 +37104,7 @@
                     },
                     {
                       "type": "action",
-                      "id": "a1281",
+                      "id": "a1282",
                       "connectionId": "http",
                       "definitionId": "post",
                       "options": {
@@ -37114,7 +37141,7 @@
                     },
                     {
                       "type": "action",
-                      "id": "a1284",
+                      "id": "a1285",
                       "connectionId": "http",
                       "definitionId": "post",
                       "options": {
@@ -37151,7 +37178,7 @@
                     },
                     {
                       "type": "action",
-                      "id": "a1287",
+                      "id": "a1288",
                       "connectionId": "http",
                       "definitionId": "post",
                       "options": {
@@ -37188,7 +37215,7 @@
                     },
                     {
                       "type": "action",
-                      "id": "a1290",
+                      "id": "a1291",
                       "connectionId": "http",
                       "definitionId": "post",
                       "options": {
@@ -37225,240 +37252,6 @@
                     },
                     {
                       "type": "action",
-                      "id": "a1293",
-                      "connectionId": "http",
-                      "definitionId": "post",
-                      "options": {
-                        "url": {
-                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
-                          "isExpression": false
-                        },
-                        "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H16B0\", \"device\": \"48:F6:FD:FF:B7:16:43:83\", \"capability\": {\"type\": \"devices.capabilities.on_off\", \"instance\": \"powerSwitch\", \"value\": 1}}}",
-                          "isExpression": false
-                        },
-                        "header": {
-                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
-                          "isExpression": false
-                        },
-                        "contenttype": {
-                          "value": "application/json",
-                          "isExpression": false
-                        },
-                        "jsonResultDataVariable": {
-                          "value": "",
-                          "isExpression": false
-                        },
-                        "result_stringify": {
-                          "value": true,
-                          "isExpression": false
-                        },
-                        "statusCodeVariable": {
-                          "value": "",
-                          "isExpression": false
-                        }
-                      },
-                      "upgradeIndex": 3
-                    },
-                    {
-                      "type": "action",
-                      "id": "a1299",
-                      "connectionId": "internal",
-                      "definitionId": "wait",
-                      "options": {
-                        "time": {
-                          "value": 400,
-                          "isExpression": false
-                        }
-                      }
-                    },
-                    {
-                      "type": "action",
-                      "id": "a1279",
-                      "connectionId": "http",
-                      "definitionId": "post",
-                      "options": {
-                        "url": {
-                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
-                          "isExpression": false
-                        },
-                        "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"02:AE:7C:E8:B1:1F:6F:98\", \"capability\": {\"type\": \"devices.capabilities.color_setting\", \"instance\": \"colorRgb\", \"value\": 16711880}}}",
-                          "isExpression": false
-                        },
-                        "header": {
-                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
-                          "isExpression": false
-                        },
-                        "contenttype": {
-                          "value": "application/json",
-                          "isExpression": false
-                        },
-                        "jsonResultDataVariable": {
-                          "value": "",
-                          "isExpression": false
-                        },
-                        "result_stringify": {
-                          "value": true,
-                          "isExpression": false
-                        },
-                        "statusCodeVariable": {
-                          "value": "",
-                          "isExpression": false
-                        }
-                      },
-                      "upgradeIndex": 3
-                    },
-                    {
-                      "type": "action",
-                      "id": "a1282",
-                      "connectionId": "http",
-                      "definitionId": "post",
-                      "options": {
-                        "url": {
-                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
-                          "isExpression": false
-                        },
-                        "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"05:38:D4:05:92:C9:75:94\", \"capability\": {\"type\": \"devices.capabilities.color_setting\", \"instance\": \"colorRgb\", \"value\": 53503}}}",
-                          "isExpression": false
-                        },
-                        "header": {
-                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
-                          "isExpression": false
-                        },
-                        "contenttype": {
-                          "value": "application/json",
-                          "isExpression": false
-                        },
-                        "jsonResultDataVariable": {
-                          "value": "",
-                          "isExpression": false
-                        },
-                        "result_stringify": {
-                          "value": true,
-                          "isExpression": false
-                        },
-                        "statusCodeVariable": {
-                          "value": "",
-                          "isExpression": false
-                        }
-                      },
-                      "upgradeIndex": 3
-                    },
-                    {
-                      "type": "action",
-                      "id": "a1285",
-                      "connectionId": "http",
-                      "definitionId": "post",
-                      "options": {
-                        "url": {
-                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
-                          "isExpression": false
-                        },
-                        "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"02:A8:7C:E8:B1:26:F2:C4\", \"capability\": {\"type\": \"devices.capabilities.color_setting\", \"instance\": \"colorRgb\", \"value\": 16764928}}}",
-                          "isExpression": false
-                        },
-                        "header": {
-                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
-                          "isExpression": false
-                        },
-                        "contenttype": {
-                          "value": "application/json",
-                          "isExpression": false
-                        },
-                        "jsonResultDataVariable": {
-                          "value": "",
-                          "isExpression": false
-                        },
-                        "result_stringify": {
-                          "value": true,
-                          "isExpression": false
-                        },
-                        "statusCodeVariable": {
-                          "value": "",
-                          "isExpression": false
-                        }
-                      },
-                      "upgradeIndex": 3
-                    },
-                    {
-                      "type": "action",
-                      "id": "a1288",
-                      "connectionId": "http",
-                      "definitionId": "post",
-                      "options": {
-                        "url": {
-                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
-                          "isExpression": false
-                        },
-                        "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"02:E8:7C:E8:B1:27:2B:94\", \"capability\": {\"type\": \"devices.capabilities.color_setting\", \"instance\": \"colorRgb\", \"value\": 8007935}}}",
-                          "isExpression": false
-                        },
-                        "header": {
-                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
-                          "isExpression": false
-                        },
-                        "contenttype": {
-                          "value": "application/json",
-                          "isExpression": false
-                        },
-                        "jsonResultDataVariable": {
-                          "value": "",
-                          "isExpression": false
-                        },
-                        "result_stringify": {
-                          "value": true,
-                          "isExpression": false
-                        },
-                        "statusCodeVariable": {
-                          "value": "",
-                          "isExpression": false
-                        }
-                      },
-                      "upgradeIndex": 3
-                    },
-                    {
-                      "type": "action",
-                      "id": "a1291",
-                      "connectionId": "http",
-                      "definitionId": "post",
-                      "options": {
-                        "url": {
-                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
-                          "isExpression": false
-                        },
-                        "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"0C:BB:7C:E8:B1:25:A6:18\", \"capability\": {\"type\": \"devices.capabilities.color_setting\", \"instance\": \"colorRgb\", \"value\": 3211104}}}",
-                          "isExpression": false
-                        },
-                        "header": {
-                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
-                          "isExpression": false
-                        },
-                        "contenttype": {
-                          "value": "application/json",
-                          "isExpression": false
-                        },
-                        "jsonResultDataVariable": {
-                          "value": "",
-                          "isExpression": false
-                        },
-                        "result_stringify": {
-                          "value": true,
-                          "isExpression": false
-                        },
-                        "statusCodeVariable": {
-                          "value": "",
-                          "isExpression": false
-                        }
-                      },
-                      "upgradeIndex": 3
-                    },
-                    {
-                      "type": "action",
                       "id": "a1294",
                       "connectionId": "http",
                       "definitionId": "post",
@@ -37468,118 +37261,7 @@
                           "isExpression": false
                         },
                         "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H16B0\", \"device\": \"48:F6:FD:FF:B7:16:43:83\", \"capability\": {\"type\": \"devices.capabilities.segment_color_setting\", \"instance\": \"segmentedColorRgb\", \"value\": {\"segment\": [0, 1], \"rgb\": 16711680}}}}",
-                          "isExpression": false
-                        },
-                        "header": {
-                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
-                          "isExpression": false
-                        },
-                        "contenttype": {
-                          "value": "application/json",
-                          "isExpression": false
-                        },
-                        "jsonResultDataVariable": {
-                          "value": "",
-                          "isExpression": false
-                        },
-                        "result_stringify": {
-                          "value": true,
-                          "isExpression": false
-                        },
-                        "statusCodeVariable": {
-                          "value": "",
-                          "isExpression": false
-                        }
-                      },
-                      "upgradeIndex": 3
-                    },
-                    {
-                      "type": "action",
-                      "id": "a1295",
-                      "connectionId": "http",
-                      "definitionId": "post",
-                      "options": {
-                        "url": {
-                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
-                          "isExpression": false
-                        },
-                        "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H16B0\", \"device\": \"48:F6:FD:FF:B7:16:43:83\", \"capability\": {\"type\": \"devices.capabilities.segment_color_setting\", \"instance\": \"segmentedColorRgb\", \"value\": {\"segment\": [2, 3], \"rgb\": 16764928}}}}",
-                          "isExpression": false
-                        },
-                        "header": {
-                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
-                          "isExpression": false
-                        },
-                        "contenttype": {
-                          "value": "application/json",
-                          "isExpression": false
-                        },
-                        "jsonResultDataVariable": {
-                          "value": "",
-                          "isExpression": false
-                        },
-                        "result_stringify": {
-                          "value": true,
-                          "isExpression": false
-                        },
-                        "statusCodeVariable": {
-                          "value": "",
-                          "isExpression": false
-                        }
-                      },
-                      "upgradeIndex": 3
-                    },
-                    {
-                      "type": "action",
-                      "id": "a1296",
-                      "connectionId": "http",
-                      "definitionId": "post",
-                      "options": {
-                        "url": {
-                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
-                          "isExpression": false
-                        },
-                        "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H16B0\", \"device\": \"48:F6:FD:FF:B7:16:43:83\", \"capability\": {\"type\": \"devices.capabilities.segment_color_setting\", \"instance\": \"segmentedColorRgb\", \"value\": {\"segment\": [4, 5], \"rgb\": 53503}}}}",
-                          "isExpression": false
-                        },
-                        "header": {
-                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
-                          "isExpression": false
-                        },
-                        "contenttype": {
-                          "value": "application/json",
-                          "isExpression": false
-                        },
-                        "jsonResultDataVariable": {
-                          "value": "",
-                          "isExpression": false
-                        },
-                        "result_stringify": {
-                          "value": true,
-                          "isExpression": false
-                        },
-                        "statusCodeVariable": {
-                          "value": "",
-                          "isExpression": false
-                        }
-                      },
-                      "upgradeIndex": 3
-                    },
-                    {
-                      "type": "action",
-                      "id": "a1297",
-                      "connectionId": "http",
-                      "definitionId": "post",
-                      "options": {
-                        "url": {
-                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
-                          "isExpression": false
-                        },
-                        "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H16B0\", \"device\": \"48:F6:FD:FF:B7:16:43:83\", \"capability\": {\"type\": \"devices.capabilities.segment_color_setting\", \"instance\": \"segmentedColorRgb\", \"value\": {\"segment\": [6, 7], \"rgb\": 16711880}}}}",
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H16B0\", \"device\": \"48:F6:FD:FF:B7:16:43:83\", \"capability\": {\"type\": \"devices.capabilities.on_off\", \"instance\": \"powerSwitch\", \"value\": 1}}}",
                           "isExpression": false
                         },
                         "header": {
@@ -37628,7 +37310,7 @@
                           "isExpression": false
                         },
                         "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"02:AE:7C:E8:B1:1F:6F:98\", \"capability\": {\"type\": \"devices.capabilities.range\", \"instance\": \"brightness\", \"value\": 90}}}",
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"02:AE:7C:E8:B1:1F:6F:98\", \"capability\": {\"type\": \"devices.capabilities.color_setting\", \"instance\": \"colorRgb\", \"value\": 16711880}}}",
                           "isExpression": false
                         },
                         "header": {
@@ -37665,7 +37347,7 @@
                           "isExpression": false
                         },
                         "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"05:38:D4:05:92:C9:75:94\", \"capability\": {\"type\": \"devices.capabilities.range\", \"instance\": \"brightness\", \"value\": 90}}}",
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"05:38:D4:05:92:C9:75:94\", \"capability\": {\"type\": \"devices.capabilities.color_setting\", \"instance\": \"colorRgb\", \"value\": 53503}}}",
                           "isExpression": false
                         },
                         "header": {
@@ -37702,7 +37384,7 @@
                           "isExpression": false
                         },
                         "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"02:A8:7C:E8:B1:26:F2:C4\", \"capability\": {\"type\": \"devices.capabilities.range\", \"instance\": \"brightness\", \"value\": 80}}}",
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"02:A8:7C:E8:B1:26:F2:C4\", \"capability\": {\"type\": \"devices.capabilities.color_setting\", \"instance\": \"colorRgb\", \"value\": 16764928}}}",
                           "isExpression": false
                         },
                         "header": {
@@ -37739,7 +37421,7 @@
                           "isExpression": false
                         },
                         "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"02:E8:7C:E8:B1:27:2B:94\", \"capability\": {\"type\": \"devices.capabilities.range\", \"instance\": \"brightness\", \"value\": 80}}}",
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"02:E8:7C:E8:B1:27:2B:94\", \"capability\": {\"type\": \"devices.capabilities.color_setting\", \"instance\": \"colorRgb\", \"value\": 8007935}}}",
                           "isExpression": false
                         },
                         "header": {
@@ -37776,7 +37458,118 @@
                           "isExpression": false
                         },
                         "body": {
-                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"0C:BB:7C:E8:B1:25:A6:18\", \"capability\": {\"type\": \"devices.capabilities.range\", \"instance\": \"brightness\", \"value\": 80}}}",
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"0C:BB:7C:E8:B1:25:A6:18\", \"capability\": {\"type\": \"devices.capabilities.color_setting\", \"instance\": \"colorRgb\", \"value\": 3211104}}}",
+                          "isExpression": false
+                        },
+                        "header": {
+                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
+                          "isExpression": false
+                        },
+                        "contenttype": {
+                          "value": "application/json",
+                          "isExpression": false
+                        },
+                        "jsonResultDataVariable": {
+                          "value": "",
+                          "isExpression": false
+                        },
+                        "result_stringify": {
+                          "value": true,
+                          "isExpression": false
+                        },
+                        "statusCodeVariable": {
+                          "value": "",
+                          "isExpression": false
+                        }
+                      },
+                      "upgradeIndex": 3
+                    },
+                    {
+                      "type": "action",
+                      "id": "a1295",
+                      "connectionId": "http",
+                      "definitionId": "post",
+                      "options": {
+                        "url": {
+                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
+                          "isExpression": false
+                        },
+                        "body": {
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H16B0\", \"device\": \"48:F6:FD:FF:B7:16:43:83\", \"capability\": {\"type\": \"devices.capabilities.segment_color_setting\", \"instance\": \"segmentedColorRgb\", \"value\": {\"segment\": [0, 1], \"rgb\": 16711680}}}}",
+                          "isExpression": false
+                        },
+                        "header": {
+                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
+                          "isExpression": false
+                        },
+                        "contenttype": {
+                          "value": "application/json",
+                          "isExpression": false
+                        },
+                        "jsonResultDataVariable": {
+                          "value": "",
+                          "isExpression": false
+                        },
+                        "result_stringify": {
+                          "value": true,
+                          "isExpression": false
+                        },
+                        "statusCodeVariable": {
+                          "value": "",
+                          "isExpression": false
+                        }
+                      },
+                      "upgradeIndex": 3
+                    },
+                    {
+                      "type": "action",
+                      "id": "a1296",
+                      "connectionId": "http",
+                      "definitionId": "post",
+                      "options": {
+                        "url": {
+                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
+                          "isExpression": false
+                        },
+                        "body": {
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H16B0\", \"device\": \"48:F6:FD:FF:B7:16:43:83\", \"capability\": {\"type\": \"devices.capabilities.segment_color_setting\", \"instance\": \"segmentedColorRgb\", \"value\": {\"segment\": [2, 3], \"rgb\": 16764928}}}}",
+                          "isExpression": false
+                        },
+                        "header": {
+                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
+                          "isExpression": false
+                        },
+                        "contenttype": {
+                          "value": "application/json",
+                          "isExpression": false
+                        },
+                        "jsonResultDataVariable": {
+                          "value": "",
+                          "isExpression": false
+                        },
+                        "result_stringify": {
+                          "value": true,
+                          "isExpression": false
+                        },
+                        "statusCodeVariable": {
+                          "value": "",
+                          "isExpression": false
+                        }
+                      },
+                      "upgradeIndex": 3
+                    },
+                    {
+                      "type": "action",
+                      "id": "a1297",
+                      "connectionId": "http",
+                      "definitionId": "post",
+                      "options": {
+                        "url": {
+                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
+                          "isExpression": false
+                        },
+                        "body": {
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H16B0\", \"device\": \"48:F6:FD:FF:B7:16:43:83\", \"capability\": {\"type\": \"devices.capabilities.segment_color_setting\", \"instance\": \"segmentedColorRgb\", \"value\": {\"segment\": [4, 5], \"rgb\": 53503}}}}",
                           "isExpression": false
                         },
                         "header": {
@@ -37805,6 +37598,240 @@
                     {
                       "type": "action",
                       "id": "a1298",
+                      "connectionId": "http",
+                      "definitionId": "post",
+                      "options": {
+                        "url": {
+                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
+                          "isExpression": false
+                        },
+                        "body": {
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H16B0\", \"device\": \"48:F6:FD:FF:B7:16:43:83\", \"capability\": {\"type\": \"devices.capabilities.segment_color_setting\", \"instance\": \"segmentedColorRgb\", \"value\": {\"segment\": [6, 7], \"rgb\": 16711880}}}}",
+                          "isExpression": false
+                        },
+                        "header": {
+                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
+                          "isExpression": false
+                        },
+                        "contenttype": {
+                          "value": "application/json",
+                          "isExpression": false
+                        },
+                        "jsonResultDataVariable": {
+                          "value": "",
+                          "isExpression": false
+                        },
+                        "result_stringify": {
+                          "value": true,
+                          "isExpression": false
+                        },
+                        "statusCodeVariable": {
+                          "value": "",
+                          "isExpression": false
+                        }
+                      },
+                      "upgradeIndex": 3
+                    },
+                    {
+                      "type": "action",
+                      "id": "a1301",
+                      "connectionId": "internal",
+                      "definitionId": "wait",
+                      "options": {
+                        "time": {
+                          "value": 400,
+                          "isExpression": false
+                        }
+                      }
+                    },
+                    {
+                      "type": "action",
+                      "id": "a1281",
+                      "connectionId": "http",
+                      "definitionId": "post",
+                      "options": {
+                        "url": {
+                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
+                          "isExpression": false
+                        },
+                        "body": {
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"02:AE:7C:E8:B1:1F:6F:98\", \"capability\": {\"type\": \"devices.capabilities.range\", \"instance\": \"brightness\", \"value\": 90}}}",
+                          "isExpression": false
+                        },
+                        "header": {
+                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
+                          "isExpression": false
+                        },
+                        "contenttype": {
+                          "value": "application/json",
+                          "isExpression": false
+                        },
+                        "jsonResultDataVariable": {
+                          "value": "",
+                          "isExpression": false
+                        },
+                        "result_stringify": {
+                          "value": true,
+                          "isExpression": false
+                        },
+                        "statusCodeVariable": {
+                          "value": "",
+                          "isExpression": false
+                        }
+                      },
+                      "upgradeIndex": 3
+                    },
+                    {
+                      "type": "action",
+                      "id": "a1284",
+                      "connectionId": "http",
+                      "definitionId": "post",
+                      "options": {
+                        "url": {
+                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
+                          "isExpression": false
+                        },
+                        "body": {
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"05:38:D4:05:92:C9:75:94\", \"capability\": {\"type\": \"devices.capabilities.range\", \"instance\": \"brightness\", \"value\": 90}}}",
+                          "isExpression": false
+                        },
+                        "header": {
+                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
+                          "isExpression": false
+                        },
+                        "contenttype": {
+                          "value": "application/json",
+                          "isExpression": false
+                        },
+                        "jsonResultDataVariable": {
+                          "value": "",
+                          "isExpression": false
+                        },
+                        "result_stringify": {
+                          "value": true,
+                          "isExpression": false
+                        },
+                        "statusCodeVariable": {
+                          "value": "",
+                          "isExpression": false
+                        }
+                      },
+                      "upgradeIndex": 3
+                    },
+                    {
+                      "type": "action",
+                      "id": "a1287",
+                      "connectionId": "http",
+                      "definitionId": "post",
+                      "options": {
+                        "url": {
+                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
+                          "isExpression": false
+                        },
+                        "body": {
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"02:A8:7C:E8:B1:26:F2:C4\", \"capability\": {\"type\": \"devices.capabilities.range\", \"instance\": \"brightness\", \"value\": 80}}}",
+                          "isExpression": false
+                        },
+                        "header": {
+                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
+                          "isExpression": false
+                        },
+                        "contenttype": {
+                          "value": "application/json",
+                          "isExpression": false
+                        },
+                        "jsonResultDataVariable": {
+                          "value": "",
+                          "isExpression": false
+                        },
+                        "result_stringify": {
+                          "value": true,
+                          "isExpression": false
+                        },
+                        "statusCodeVariable": {
+                          "value": "",
+                          "isExpression": false
+                        }
+                      },
+                      "upgradeIndex": 3
+                    },
+                    {
+                      "type": "action",
+                      "id": "a1290",
+                      "connectionId": "http",
+                      "definitionId": "post",
+                      "options": {
+                        "url": {
+                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
+                          "isExpression": false
+                        },
+                        "body": {
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"02:E8:7C:E8:B1:27:2B:94\", \"capability\": {\"type\": \"devices.capabilities.range\", \"instance\": \"brightness\", \"value\": 80}}}",
+                          "isExpression": false
+                        },
+                        "header": {
+                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
+                          "isExpression": false
+                        },
+                        "contenttype": {
+                          "value": "application/json",
+                          "isExpression": false
+                        },
+                        "jsonResultDataVariable": {
+                          "value": "",
+                          "isExpression": false
+                        },
+                        "result_stringify": {
+                          "value": true,
+                          "isExpression": false
+                        },
+                        "statusCodeVariable": {
+                          "value": "",
+                          "isExpression": false
+                        }
+                      },
+                      "upgradeIndex": 3
+                    },
+                    {
+                      "type": "action",
+                      "id": "a1293",
+                      "connectionId": "http",
+                      "definitionId": "post",
+                      "options": {
+                        "url": {
+                          "value": "https://openapi.api.govee.com/router/api/v1/device/control",
+                          "isExpression": false
+                        },
+                        "body": {
+                          "value": "{\"requestId\": \"deck\", \"payload\": {\"sku\": \"H14C0\", \"device\": \"0C:BB:7C:E8:B1:25:A6:18\", \"capability\": {\"type\": \"devices.capabilities.range\", \"instance\": \"brightness\", \"value\": 80}}}",
+                          "isExpression": false
+                        },
+                        "header": {
+                          "value": "{\"Govee-API-Key\": \"$(internal:custom_govee_key)\"}",
+                          "isExpression": false
+                        },
+                        "contenttype": {
+                          "value": "application/json",
+                          "isExpression": false
+                        },
+                        "jsonResultDataVariable": {
+                          "value": "",
+                          "isExpression": false
+                        },
+                        "result_stringify": {
+                          "value": true,
+                          "isExpression": false
+                        },
+                        "statusCodeVariable": {
+                          "value": "",
+                          "isExpression": false
+                        }
+                      },
+                      "upgradeIndex": 3
+                    },
+                    {
+                      "type": "action",
+                      "id": "a1299",
                       "connectionId": "http",
                       "definitionId": "post",
                       "options": {
@@ -37870,7 +37897,7 @@
             "feedbacks": [
               {
                 "type": "feedback",
-                "id": "f1309",
+                "id": "f1310",
                 "connectionId": "internal",
                 "definitionId": "check_expression",
                 "options": {
@@ -37893,7 +37920,7 @@
                   "down": [
                     {
                       "type": "action",
-                      "id": "a1303",
+                      "id": "a1304",
                       "connectionId": "http",
                       "definitionId": "post",
                       "options": {
@@ -37930,7 +37957,7 @@
                     },
                     {
                       "type": "action",
-                      "id": "a1304",
+                      "id": "a1305",
                       "connectionId": "http",
                       "definitionId": "post",
                       "options": {
@@ -37967,7 +37994,7 @@
                     },
                     {
                       "type": "action",
-                      "id": "a1305",
+                      "id": "a1306",
                       "connectionId": "http",
                       "definitionId": "post",
                       "options": {
@@ -38004,7 +38031,7 @@
                     },
                     {
                       "type": "action",
-                      "id": "a1306",
+                      "id": "a1307",
                       "connectionId": "http",
                       "definitionId": "post",
                       "options": {
@@ -38041,7 +38068,7 @@
                     },
                     {
                       "type": "action",
-                      "id": "a1307",
+                      "id": "a1308",
                       "connectionId": "http",
                       "definitionId": "post",
                       "options": {
@@ -38078,7 +38105,7 @@
                     },
                     {
                       "type": "action",
-                      "id": "a1308",
+                      "id": "a1309",
                       "connectionId": "http",
                       "definitionId": "post",
                       "options": {
@@ -38115,7 +38142,7 @@
                     },
                     {
                       "type": "action",
-                      "id": "a1302",
+                      "id": "a1303",
                       "connectionId": "internal",
                       "definitionId": "custom_variable_set_value",
                       "options": {
