@@ -72,5 +72,15 @@ class SideRooms(unittest.TestCase):
             self.assertFalse([s for s in sent if s[0] in BARREL | {TABLE}])
 
 
+class TheSavedDeckFile(unittest.TestCase):
+    """The office PC loads the saved file, not the generator. On Dec 3 2026 the generator
+    was changed and the file was not written again, so the load that night changed nothing."""
+
+    def test_saved_file_is_what_the_generator_builds(self):
+        saved = json.loads(deck.OUT.read_text())
+        self.assertEqual(saved, deck.build(),
+                         "Run av/companion/build_companion_config.py and commit the file it writes.")
+
+
 if __name__ == "__main__":
     unittest.main()
