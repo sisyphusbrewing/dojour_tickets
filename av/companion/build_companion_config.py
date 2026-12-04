@@ -1120,6 +1120,42 @@ def record(on):
                for url in (CAMERA_URL, CROWD_CAMERA_URL) if url])
 
 
+# The barrel room and the check-in table (Sam, Dec 3 2026: "I added govee lights to the
+# barrel room, my office and the check in table"). Same Govee cloud API and key. They have
+# no keys of their own: DAYTIME and PRE-SHOW on HOME set them and ALL OFF turns them off.
+# Sam's office lights are his own and are left off the deck.
+BARREL_ROOM_BULBS = {
+    "Barrel Room": ("H14C0", "02:A8:7C:E8:B1:20:18:74"),
+    "Barrel Room 1": ("H14C0", "02:B1:D4:05:92:C7:AF:84"),
+    "Barrel Room 2": ("H14C0", "02:B2:7C:E8:B1:20:7E:AC"),
+    "Barrel Room 3": ("H14C0", "02:A7:7C:E8:B1:23:48:88"),
+}
+# Sam, Dec 3 2026: "The barrel room should have a warm but dim vibe". Edison gold at 20%.
+BARREL_ROOM_LOOK = (20, {"rgb": 0xFFA347})
+# A light bar on the check-in table, which is in the hallway (Sam, Dec 3 2026), so it goes
+# with the hallway: soft warm white by day, and Hallway 1's blue for a show, which is also
+# what Sam had it on the day he put it in.
+CHECK_IN_TABLE = ("H6022", "86:61:CA:54:03:C6:6C:2C")
+CHECK_IN_LOOK = {"day": (30, {"kelvin": 2700}), "pre": (100, {"rgb": 0x0000FF})}
+
+
+def side_rooms(look):
+    """The barrel room and the check-in table for a room look ("day", "pre" or "off"). On,
+    then colours, then brightness, with a pause between, like the green room: it goes last
+    on a key because the pauses hold back whatever comes after."""
+    lights = [*BARREL_ROOM_BULBS.values(), CHECK_IN_TABLE]
+    if look == "off":
+        return [govee(None, "on_off", "powerSwitch", 0, sku=sku, device=d) for sku, d in lights]
+    looks = [BARREL_ROOM_LOOK] * len(BARREL_ROOM_BULBS) + [CHECK_IN_LOOK[look]]
+    on, colours, levels = [], [], []
+    for (sku, d), (level, colour) in zip(lights, looks):
+        on.append(govee(None, "on_off", "powerSwitch", 1, sku=sku, device=d))
+        colours.append(govee(None, "color_setting", "colorRgb", colour["rgb"], sku=sku, device=d) if "rgb" in colour
+                       else govee(None, "color_setting", "colorTemperatureK", colour["kelvin"], sku=sku, device=d))
+        levels.append(govee(None, "range", "brightness", level, sku=sku, device=d))
+    return [wait(GREEN_STEP_MS)] + on + [wait(GREEN_STEP_MS)] + colours + [wait(GREEN_STEP_MS)] + levels
+
+
 def look_daytime():
     return ([a for bulb in HALL_BULBS for a in hall_look(HALL_DAYTIME, bulb)]
             + taproom(True) + closet("day") + sink("day") + plugs(True, DAY_PLUGS) + [house("full")] + candles_set(False)
@@ -1143,7 +1179,7 @@ def look_show():
 
 def look_off():
     return ([govee(bulb, "on_off", "powerSwitch", 0) for bulb in HALL_BULBS]
-            + taproom(False) + green_room("off") + closet("off") + sink("off") + plugs(False) + plugs(False, DAY_PLUGS) + [house("off")] + candles_set(False)
+            + taproom(False) + green_room("off") + side_rooms("off") + closet("off") + sink("off") + plugs(False) + plugs(False, DAY_PLUGS) + [house("off")] + candles_set(False)
             + [stage("off")] + record(False) + clock_stop() + [set_var("room_look", "off")])
 
 
@@ -1306,10 +1342,11 @@ def home_page():
         "name": "HOME",
         "controls": {
             # the night, left to right
-            (0, 0): look_key("DAYTIME", "day", look_daytime(), 0xB08A2E),
+            (0, 0): look_key("DAYTIME", "day", look_daytime() + side_rooms("day"), 0xB08A2E),
+            # DAYTIME and PRE-SHOW also set the barrel room and the check-in table.
             # PRE-SHOW also warms up the green room. Only this key does: END SHOW brings the
             # pre-show look back too, and that must not change the scene the comics picked.
-            (0, 1): look_key("PRE-SHOW", "pre", look_preshow() + green_room("warm"), 0x8A6400),
+            (0, 1): look_key("PRE-SHOW", "pre", look_preshow() + green_room("warm") + side_rooms("pre"), 0x8A6400),
             # If the show look is already on (the deck restarted mid-show), a tap only opens
             # the SHOW screen; it does not run the look again. The music fades out with the
             # lights, unless it was already faded out by hand (third choice).
