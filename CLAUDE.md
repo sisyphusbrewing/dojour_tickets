@@ -440,7 +440,7 @@ Dojour gotchas, learned the hard way:
   moment, an alarm flash, then plain bright white. It does nothing while the
   show look is on (Sam: it "doesn't work during shows"). Checks:
   `test_deck_green_room.py`.
-- **Barrel room and check-in table lights** (Sam, Dec 3 2026). Four Govee
+- **Barrel room and check-in table lights** (Sam, Dec 3 2026). Three Govee
   bulbs in the barrel room ("warm but dim") and a light bar on the check-in
   table in the hallway. No keys of their own: DAYTIME and PRE-SHOW on HOME
   set them and ALL OFF turns them off (`side_rooms()` in

@@ -1125,7 +1125,6 @@ def record(on):
 # no keys of their own: DAYTIME and PRE-SHOW on HOME set them and ALL OFF turns them off.
 # Sam's office lights are his own and are left off the deck.
 BARREL_ROOM_BULBS = {
-    "Barrel Room": ("H14C0", "02:A8:7C:E8:B1:20:18:74"),
     "Barrel Room 1": ("H14C0", "02:B1:D4:05:92:C7:AF:84"),
     "Barrel Room 2": ("H14C0", "02:B2:7C:E8:B1:20:7E:AC"),
     "Barrel Room 3": ("H14C0", "02:A7:7C:E8:B1:23:48:88"),
