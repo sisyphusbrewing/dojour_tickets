@@ -99,7 +99,7 @@ if (Test-Path (Split-Path $nas -Parent)) {
         if ($LASTEXITCODE -ne 0) { $nasProblem = "NAS copy exit $LASTEXITCODE" }
     }
     if (-not $nasProblem) {
-        & $restic -r $nas forget --tag nightly --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune 2>&1 | Select-Object -Last 3 | Add-Content $log
+        & $restic -r $nas forget --tag nightly --group-by host --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune 2>&1 | Select-Object -Last 3 | Add-Content $log
         if ($LASTEXITCODE -ne 0) { $nasProblem = 'NAS forget/prune failed' }
     }
     if (-not $nasProblem) {
@@ -122,10 +122,13 @@ if ($nasProblem) {
 # worked, this PC keeps only the last 3 nights. On a night the NAS copy did
 # not work, nothing is dropped here beyond the long history, so no night is
 # ever lost before the NAS has it.
+# "--group-by host" matters: without it restic sorts the nights into piles by
+# which folders and files were backed up, a new Companion backup file in
+# Downloads starts a new pile, and "keep 3" keeps 3 of every pile.
 if ($nasNote -like 'NAS copy * snapshots' -and -not $nasProblem) {
-    & $restic forget --tag nightly --keep-daily 3 --prune 2>&1 | Add-Content $log
+    & $restic forget --tag nightly --group-by host --keep-daily 3 --prune 2>&1 | Add-Content $log
 } else {
-    & $restic forget --tag nightly --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune 2>&1 | Add-Content $log
+    & $restic forget --tag nightly --group-by host --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune 2>&1 | Add-Content $log
 }
 if ($LASTEXITCODE -ne 0) { $problems += 'restic forget/prune failed' }
 
