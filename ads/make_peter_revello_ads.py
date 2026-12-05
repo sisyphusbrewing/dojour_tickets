@@ -85,7 +85,7 @@ def make(w, h, kicker, lines):
 
 if __name__ == "__main__":
     out = sys.argv[1]
-    BIG, MID, PRICE = "FRI DEC 4 & SAT DEC 5", "7 PM & 9 PM · 18+", "TICKETS $27"
+    BIG, MID, PRICE = "SATURDAY DEC 5", "7 PM & 9 PM · 18+", "TICKETS $27"
     KICKER = "AS SEEN ON THE TONIGHT SHOW"
-    make(1080, 1350, KICKER, (BIG, MID, PRICE)).save(f"{out}/peter-revello-4x5.jpg", quality=92)
-    make(1080, 1080, KICKER, (BIG, MID, PRICE)).save(f"{out}/peter-revello-1x1.jpg", quality=92)
+    make(1080, 1350, KICKER, (BIG, MID, PRICE)).save(f"{out}/peter-revello-sat-4x5.jpg", quality=92)
+    make(1080, 1080, KICKER, (BIG, MID, PRICE)).save(f"{out}/peter-revello-sat-1x1.jpg", quality=92)
