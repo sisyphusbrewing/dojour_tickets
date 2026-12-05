@@ -388,15 +388,19 @@ static void undo() {
 // A card was set down.
 static void on_tag(const Tag &t) {
   // For whoever is watching the start-up messages: what kind of card, never what is on it.
-  Serial.print(t.kind == TAG_BLANK ? "card: a blank one (" : t.kind == TAG_OURS ? "card: one of our gift cards (" : "card: some other card (");
+  Serial.print(t.kind == TAG_BLANK ? "card: a blank one (" : t.kind == TAG_OURS ? "card: one of our gift cards (" :
+               t.kind == TAG_UNREAD ? "card: couldn't read all of it (" : "card: some other card (");
   Serial.print(reader_card_note());
   Serial.println(")");
   fx_card();
   String err;
   if (screen == S_WAIT_BLANK) {
     bool sameAsBefore = newUidLen && t.uidLen == newUidLen && !memcmp(t.uid, newUid, newUidLen);
-    if (t.kind == TAG_BLANK || (sameAsBefore && (t.kind == TAG_OTHER || (t.kind == TAG_OURS && newCode == t.code)))) {
+    if (t.kind == TAG_BLANK || (sameAsBefore && (t.kind == TAG_OTHER || t.kind == TAG_UNREAD || (t.kind == TAG_OURS && newCode == t.code)))) {
       make_card(t);
+    } else if (t.kind == TAG_UNREAD) {
+      fx_error();
+      show_wait_blank("Couldn't read that card. Set it flat in the middle and hold it still.");
     } else if (t.kind == TAG_OURS) {
       fx_error();
       show_wait_blank("That card is already a gift card. Use a blank one.");
@@ -414,6 +418,9 @@ static void on_tag(const Tag &t) {
     newUidLen = t.uidLen;   // show_amount doesn't clear it; kept so Next writes this card
     return;
   }
+  // A card that let go part way is not "some other card" (Sam saw that message on Dec 4 2026 for a blank that
+  // was moving or near metal): say what to do instead.
+  if (t.kind == TAG_UNREAD) { show_msg("Couldn't read the whole card.\nSet it flat in the middle of the boulder and hold it still."); return; }
   if (t.kind == TAG_OTHER) { show_msg("That's not a Sisyphus gift card."); return; }
   busy("Reading card...");
   if (!look(t.code, err)) { show_msg(err); return; }

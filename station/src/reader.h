@@ -7,6 +7,7 @@ enum TagKind {
   TAG_OURS,    // a Sisyphus gift card: code holds its 32-letter code
   TAG_BLANK,   // an empty card we can write
   TAG_OTHER,   // some other card (a hotel key, a card with another link)
+  TAG_UNREAD,  // a card that let go before it was read all the way (moved, or at the edge of the reader)
 };
 
 struct Tag {
