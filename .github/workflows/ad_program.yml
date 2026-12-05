@@ -1,0 +1,34 @@
+name: Ad program
+
+# Keeps one ad plan per upcoming show in the ad_plans table: what each show
+# should get and what is due today. It buys nothing and talks to no ad
+# platform. See ad_program.py. (Sam, Dec 4 2026: "standardize an ad program
+# for all of our events so we don't miss something being promoted")
+
+on:
+  schedule:
+    # 12:37 UTC = 6:37 AM Central (CST; 7:37 AM in summer), every morning,
+    # and 21:37 UTC = 3:37 PM Central as a second look after the day's sales.
+    - cron: '37 12,21 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: print the plan, save nothing"
+        type: boolean
+        default: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests
+      - name: Plan the ads
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          SUPABASE_URL: "https://idsdwkubqnavkazlteis.supabase.co"
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python ad_program.py

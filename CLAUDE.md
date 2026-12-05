@@ -503,6 +503,23 @@ Dojour gotchas, learned the hard way:
   the Schedule. Nothing is kept on the phone. Rules in
   `supabase/migrations/20261124060000_staff_help.sql`, checks in
   `supabase/tests/staff_help/`.
+- **Every show gets an ad plan by itself** (Sam, Dec 4 2026: "let's just
+  standardize an ad program for all of our events so we don't miss something
+  being promoted"; he picked a card for every show, so nothing is spent
+  before he OKs the budget and the words). `ad_program.py` (workflow "Ad
+  program", twice a day) buys nothing: it keeps one row per upcoming show in
+  `ad_plans` with its kind, how it is selling, its budget and what is due. A
+  headliner run is built switched off 21 days out, runs from 14 days out and
+  ends 30 minutes before the last showtime: $60 half sold or better, $120
+  under half, $200 under half with four or more showtimes, nothing over 85%
+  sold, and one "add $50?" offer a week out. $8 house shows and Blingo get a
+  $20 push; the weekly free nights ride the always-on Weekly Mics campaign. A
+  daily Claude scheduled task ("Ad program") holds the Meta connection: it
+  does each row's `todo` and writes back `waiting_sam`, `running`, `done`,
+  `skipped` or `by_hand`, which the script then leaves alone. The Booking
+  board shows the row as each show's "Ads" line. Rules in
+  `supabase/migrations/20261205040000_ad_plans.sql`, checks in
+  `test_ad_program.py`.
 - The door page (`index.html`) keeps working with no internet (Nov 18 2026):
   it saves tonight's lists on the phone, queues check-ins and sends them when
   the connection is back; `door-sw.js` keeps the page opening offline.
@@ -530,7 +547,7 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    in dry-run mode if it has one, open the page in Playwright on desktop and
    phone width, or query the data that should have changed. Say what you
    checked. "Should work" is not done.
-3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam`
+3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_ad_program`
    (`pip install requests icalendar recurring-ical-events` first).
    They also run on every pull request. Tests must not depend on today's date;
    build show dates relative to now. Never skip or delete a test to go green.

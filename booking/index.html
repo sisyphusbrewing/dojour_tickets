@@ -293,10 +293,12 @@
 
     // ---------- load ----------
     async function load() {
-      var both = await Promise.all([sb.rpc('booking_board'), sb.rpc('staff_show_counts'), sb.rpc('walkon_board')]);
+      var both = await Promise.all([sb.rpc('booking_board'), sb.rpc('staff_show_counts'), sb.rpc('walkon_board'),
+        sb.from('ad_plans').select('family,kind,first_night,last_night,status,tier,budget,approved_budget,build_on,start_on,pct_sold')]);
       if (both[0].error) { toast('Could not load the board: ' + both[0].error.message, true); return; }
       D = both[0].data; counts = both[1].data || [];
       D.walkon = both[2].data || {};   // walk-on songs per run (booking_shows id)
+      D.ads = both[3].data || [];      // the ad plan for each show (ad_program.py)
       // Until the booking@ inbox is connected, the only emails here are the
       // ones copied to Sam (keys starting "sam:"). Real ones replace them.
       inboxLive = D.threads.some(function (t) { return /^gm:/.test(t.key); });
@@ -513,6 +515,11 @@
                    from: 'the walk-on page', gap: missing.length > 0,
                    note: missing.length ? 'Copy the link and send it to ' + missing.map(function (p) { return p.name.split(' ')[0]; }).join(', ') + '. The headliner can also pick in the advance.' : '' };
         } },
+      // Ads (Sam, Dec 4 2026: "standardize an ad program for all of our events so we
+      // don't miss something being promoted"). Every show gets a plan by itself
+      // (ad_program.py); this line only shows where it stands. It is a gap while a
+      // campaign is due or waiting on Sam's OK.
+      { k: 'ads', label: 'Ads', noInput: true, known: adsLine },
       { k: 'artist', label: 'Artist has the advance', ph: 'Artist\'s own phone or email', sent: 'Sent it to them',
         known: function (r) {
           var a = r.advance;
@@ -520,6 +527,25 @@
           if (a && a.welcomed) return { text: 'Sent to ' + (a.contact_email || 'the email on the advance') + ', not opened yet. Forward or text it to the artist.', from: 'the advance', gap: true };
         } }
     ];
+
+    // Where a show's ads stand, in plain words, from its ad plan.
+    function adsLine(r) {
+      var p = (D.ads || []).filter(function (x) {
+        return x.family === r.family && x.kind !== 'weekly' && dnum(x.first_night) <= dnum(r.last) + 7 && dnum(r.first) <= dnum(x.last_night) + 7;
+      })[0];
+      if (!p) return null;
+      var money = '$' + (p.approved_budget || p.budget || 0), from = 'the ad plan';
+      var day = function (d) { return shortDate(d + 'T18:00:00Z'); };
+      if (p.status === 'no_ads') return { text: p.pct_sold + '% sold, so no ads needed', from: from };
+      if (p.status === 'not_yet') return { text: 'Planned: ' + money + '. Sam gets the card ' + day(p.build_on) + ', ads start ' + day(p.start_on), from: from };
+      if (p.status === 'due') return { text: 'Being built now (' + money + '). Sam gets a card to OK it', from: from, gap: true };
+      if (p.status === 'waiting_sam') return { text: 'Built and switched off (' + money + '). Waiting on Sam\'s OK', from: from, gap: true };
+      if (p.status === 'running') return { text: 'Running, ' + money, from: from };
+      if (p.status === 'done') return { text: 'Ran, ' + money + '. Finished', from: from };
+      if (p.status === 'skipped') return { text: 'Sam said no ads for this one', from: from };
+      if (p.status === 'by_hand') return { text: 'Ads were set up by hand for this one', from: from };
+      return null;
+    }
 
     // Works out each line for a run, plus one summary item for the checklist.
     function showNeeds(r) {
