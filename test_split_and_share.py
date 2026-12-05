@@ -133,6 +133,50 @@ class RenamedRecording(unittest.TestCase):
     def test_the_original_name_is_not_called_renamed(self):
         self.assertIsNone(sas.renamed_copy("2026-11-13 20-10-31.mp4", 1116776481, self.DONE, self.SIZES))
 
+class NotesFiles(unittest.TestCase):
+    """Dec 5 2026: the office PC's disk filled during a run and left two notes
+    files empty; every later run would have crashed on them."""
+    def test_an_empty_file_counts_as_nothing_noted(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "recordings-done-sizes.json"
+            f.write_text("")
+            self.assertEqual(sas.read_book(f), {})
+            self.assertEqual(sas.read_book(Path(tmp) / "missing.json"), {})
+
+    def test_a_damaged_done_list_stops_the_run(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "recordings-done.json"
+            f.write_text("")
+            with self.assertRaises(SystemExit):
+                sas.read_book(f, must=True)
+
+    def test_a_failed_save_keeps_the_old_file(self):
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "recordings-done.json"
+            sas.write_book(f, {"a.mp4": "then"})
+            with mock.patch.object(sas.os, "replace", side_effect=OSError(28, "No space left on device")):
+                with self.assertRaises(OSError):
+                    sas.write_book(f, {"a.mp4": "then", "b.mp4": "now"})
+            self.assertEqual(sas.read_book(f, must=True), {"a.mp4": "then"})
+
+    def test_no_cutting_without_room_on_the_disk(self):
+        import collections, tempfile
+        from unittest import mock
+        usage = collections.namedtuple("usage", "total used free")
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "show.mp4"
+            src.write_bytes(b"x" * 1000)
+            with mock.patch.object(sas, "ROOM_TO_SPARE", 500):
+                with mock.patch.object(sas.shutil, "disk_usage", return_value=usage(10000, 8000, 2000)):
+                    self.assertFalse(sas.room_for(src, tmp))
+                with mock.patch.object(sas.shutil, "disk_usage", return_value=usage(10000, 7000, 3000)):
+                    self.assertTrue(sas.room_for(src, tmp))
+
+
 if __name__ == "__main__":
     unittest.main()
 
