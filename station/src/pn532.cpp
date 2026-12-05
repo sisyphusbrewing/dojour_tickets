@@ -158,6 +158,16 @@ bool pn_read(uint8_t page, uint8_t out4[4]) {
   return true;
 }
 
+bool pn_rest(uint16_t restMs) {
+  uint8_t out[4];
+  const uint8_t off[] = {0x32, 0x01, 0x00}, on[] = {0x32, 0x01, 0x01};   // RFConfiguration, item 1: the radio field
+  bool ok = ask(off, sizeof off, out, sizeof out, 100) >= 0;
+  delay(restMs);
+  ok = ask(on, sizeof on, out, sizeof out, 100) >= 0 && ok;
+  delay(10);                                                // a card needs a moment to wake in the new field
+  return ok;
+}
+
 bool pn_write(uint8_t page, const uint8_t in[4]) {
   const uint8_t cmd[] = {0x40, 0x01, 0xA2, page, in[0], in[1], in[2], in[3]};   // to card 1: WRITE this page
   uint8_t out[4];

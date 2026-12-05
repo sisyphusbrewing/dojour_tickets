@@ -139,3 +139,7 @@ How to read the counts:
   A card just sensed gets a third of a second to land before its first read,
   and while writing a card the station keeps looking for it for up to a
   second and a half after a failed step before trying that step again.
+  A card that can't be found again after a failed read (it often can't, until
+  it is lifted) gets the same thing done for it: the reader's radio is
+  switched off for a moment and on again. "found again after resting the
+  radio" on a card's line says that worked.
