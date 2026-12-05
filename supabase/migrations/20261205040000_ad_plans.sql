@@ -49,9 +49,10 @@ create table if not exists public.ad_plans (
 
 alter table public.ad_plans enable row level security;
 
-drop policy if exists "managers read ad plans" on public.ad_plans;
 create policy "managers read ad plans" on public.ad_plans
   for select to authenticated using (public.is_manager());
 
-revoke all on public.ad_plans from anon;
+-- Supabase hands every new table to anon and authenticated in full; take
+-- that back and leave reading only (the policy above says who).
+revoke all on public.ad_plans from anon, authenticated;
 grant select on public.ad_plans to authenticated;
