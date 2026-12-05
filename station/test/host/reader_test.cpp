@@ -1,6 +1,6 @@
 #include "reader.h"
 #include <cassert>
-HardwareSerial Serial1; extern uint8_t mem[135][4]; extern int fake_drop_every, fake_drops; extern uint8_t fake_id; extern bool fake_gone;
+HardwareSerial Serial1; extern uint8_t mem[135][4]; extern int fake_drop_every, fake_drops; extern uint8_t fake_id; extern bool fake_gone; extern int fake_rests; extern bool fake_rest_brings_back;
 // Keep asking until the station has an answer about the card (it lets a card
 // land before its first read, and reads again by itself after a failed read).
 static bool poll(Tag &t){ for(int i=0;i<200;i++) if(reader_poll(t)) return true; return false; }
@@ -74,6 +74,19 @@ int main(){
   fake_gone=true; polls=0; while(!reader_poll(g)) assert(++polls<200);
   assert(g.kind==TAG_UNREAD); assert(!reader_trying());
   fake_gone=false; fake_drop_every=0;
+
+  // A read fails and the card then can't be found at all, the way it happens
+  // on the real reader: the station rests the radio, the card answers again,
+  // and it is read without anyone lifting it.
+  memset(mem,0,sizeof mem); memcpy(mem[3],cc,4); mem[4][0]=0x03; mem[4][2]=0xFE;
+  for(int k=0;k<10;k++) millis();
+  fake_drop_every=1; Tag q; assert(!reader_poll(q)); polls=0; while(reader_tries()<1) { assert(!reader_poll(q)); assert(++polls<200); }
+  fake_drop_every=0; fake_gone=true; fake_rests=0; fake_rest_brings_back=true;
+  polls=0; while(!reader_poll(q)) assert(++polls<200);
+  assert(fake_rests==1); assert(q.kind==TAG_BLANK); assert(reader_tries()==2);
+  printf("after a rest: %s\n", reader_card_note().c_str());
+  assert(reader_card_note().find("found again after resting the radio") != std::string::npos);
+  fake_rest_brings_back=false;
 
   // A card that only passes over the reader (sensed, gone before its first read) is nothing to report.
   for(int k=0;k<10;k++) millis();

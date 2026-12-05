@@ -324,6 +324,7 @@ static void make_card(const Tag &t) {
   memcpy(newUid, t.uid, t.uidLen);
   newUidLen = t.uidLen;
   busy("Writing card #" + String(newNumber) + "...\nKeep it on the boulder");
+  fx_dark();   // no light noise on the reader's wire while the card is written
   if (!reader_write(newCode.c_str(), err)) {
     fx_error();
     show_wait_blank(err);  // the same card number is kept: set it down again
@@ -520,7 +521,14 @@ void loop() {
     // card or thinks nothing is happening; each failed try gets its line in
     // the start-up messages.
     static uint8_t toldTries = 0;
-    if (reader_poll(t)) { toldTries = 0; on_tag(t); }
+    static bool wasTrying = false;
+    bool got = reader_poll(t);
+    // Lights out from the moment a card is sensed until it has been read
+    // (feedback.cpp says why); the wave comes back if the card just went away.
+    if (reader_trying()) fx_dark();
+    else if (wasTrying && !got) fx_idle();
+    wasTrying = reader_trying();
+    if (got) { toldTries = 0; on_tag(t); }
     else if (reader_trying() && reader_tries() != toldTries) {
       toldTries = reader_tries();
       Serial.print("card: reading it again (");

@@ -31,6 +31,17 @@ static uint32_t lastSeen = 0;
 static bool pending = false;      // a read failed and another try is coming
 static uint8_t tries = 0;         // reads of this card so far
 static uint32_t nextTry = 0;
+// After a failed read the card often can't be found again at all until it is
+// lifted off and set down (Sam's bench, Dec 4 2026: five of five failed reads
+// stayed lost for the ten seconds the card lay there, and each was found at
+// once when set down again). Switching the reader's radio off and on does to
+// the card what lifting it does, so when a card we're still trying to read
+// has been missing a while, the radio gets a short rest, then a longer one.
+#define REST_AFTER_MS 500         // missing this long: a 100 ms rest
+#define REST_AGAIN_MS 1500        // still missing: a 400 ms rest
+#define GIVE_UP_MS 5000           // still missing: it really was lifted away
+static uint8_t rests = 0;         // rests since the card was last seen
+static bool restHelped = false;   // the last time it was found again, it was after a rest
 bool reader_trying() { return pending; }
 uint8_t reader_tries() { return tries; }
 
@@ -63,7 +74,7 @@ String reader_card_note() {
   const PnLast &l = pn_last();
   char b[160];
   int n = snprintf(b, sizeof b, "chip %02X%02X/%02X, %u-byte id%s%s", l.type[0], l.type[1], l.kind, l.idLen, why[0] ? "; " : "", why);
-  if (tries > 1 && n > 0 && n < (int)sizeof b) snprintf(b + n, sizeof b - n, "; try %u", tries);
+  if (tries > 1 && n > 0 && n < (int)sizeof b) snprintf(b + n, sizeof b - n, "; try %u%s", tries, restHelped ? ", found again after resting the radio" : "");
   return b;
 }
 
@@ -81,10 +92,12 @@ static bool patient = false;
 static bool same_card_again() {
   uint8_t uid[7], len = 0;
   uint32_t t0 = millis();
+  bool rested = false;
   do {
     for (int tries = 0; tries < 5; tries++)
       if (pn_find(uid, len)) return len == lastLen && memcmp(uid, lastUid, len) == 0;
     if (patient) delay(100);
+    if (patient && !rested && millis() - t0 > 500) { pn_rest(100); rested = true; }   // as good as lifting it and setting it down
   } while (patient && millis() - t0 < 1500);
   return true;   // not found this time: let the next try at the page decide
 }
@@ -193,7 +206,13 @@ bool reader_poll(Tag &t) {
   if (!pn_find(uid, len)) {
     // Lifted away while we were still trying: that is the answer. (A card
     // that only passed by, never read once, is nothing to report.)
-    if (pending && millis() - lastSeen > 2500) {
+    uint32_t gone = millis() - lastSeen;
+    if (pending && tries && ((rests == 0 && gone > REST_AFTER_MS) || (rests == 1 && gone > REST_AGAIN_MS))) {
+      pn_rest(rests == 0 ? 100 : 400);
+      rests++;
+      return false;
+    }
+    if (pending && gone > (tries ? GIVE_UP_MS : 2500)) {
       pending = false;
       if (!tries) return false;
       memcpy(t.uid, lastUid, lastLen);
@@ -206,6 +225,8 @@ bool reader_poll(Tag &t) {
   }
   bool same = len == lastLen && memcmp(uid, lastUid, len) == 0;
   if (pending && same) {
+    if (rests) restHelped = true;
+    rests = 0;
     lastSeen = millis();
     if ((int32_t)(millis() - nextTry) < 0) return false;   // not yet
   } else {
@@ -213,6 +234,8 @@ bool reader_poll(Tag &t) {
     lastSeen = millis();
     if (!fresh) return false;
     tries = 0;
+    rests = 0;
+    restHelped = false;
     memcpy(lastUid, uid, len);
     lastLen = len;
     pending = true;                                        // let it land first
@@ -223,6 +246,7 @@ bool reader_poll(Tag &t) {
   t.uidLen = len;
   classify(t);
   lastSeen = millis();
+  rests = 0;
   tries++;
   if (t.kind == TAG_UNREAD && tries < READ_TRIES) {
     pending = true;
