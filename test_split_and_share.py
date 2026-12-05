@@ -177,6 +177,50 @@ class NotesFiles(unittest.TestCase):
                     self.assertTrue(sas.room_for(src, tmp))
 
 
+class BackupCameras(unittest.TestCase):
+    """Dec 5 2026: nothing cleared the backup cameras' folders and they filled the disk."""
+    def run_it(self, waiting_main=False):
+        import os, tempfile, time
+        from datetime import datetime, timedelta, timezone
+        self.tmp = tempfile.TemporaryDirectory()
+        obs = Path(self.tmp.name)
+        old, new = time.time() - 10 * 86400, time.time() - 3600
+        files = {}
+        for folder in ("OBSBOT backup", "Crowd cam backup", "Sisyphus clips"):
+            (obs / folder).mkdir()
+            for name, when in (("old.mp4", old), ("new.mp4", new)):
+                f = obs / folder / name
+                f.write_text("x")
+                os.utime(f, (when, when))
+                files[folder, name] = f
+        main = obs / "main old.mp4"
+        main.write_text("x")
+        os.utime(main, (old + 600, old + 600))
+        done = {} if waiting_main else {"main old.mp4": "then"}
+        sas.clear_backup_cameras(obs, done, datetime.now(timezone.utc) - timedelta(days=7))
+        return files, main
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_week_old_backup_files_go_and_newer_ones_stay(self):
+        files, main = self.run_it()
+        self.assertFalse(files["OBSBOT backup", "old.mp4"].exists())
+        self.assertFalse(files["Crowd cam backup", "old.mp4"].exists())
+        self.assertTrue(files["OBSBOT backup", "new.mp4"].exists())
+        self.assertTrue(files["Crowd cam backup", "new.mp4"].exists())
+
+    def test_only_the_backup_folders_are_touched(self):
+        files, main = self.run_it()
+        self.assertTrue(files["Sisyphus clips", "old.mp4"].exists())
+        self.assertTrue(main.exists())
+
+    def test_kept_while_that_nights_main_recording_waits_to_be_cut(self):
+        files, main = self.run_it(waiting_main=True)
+        self.assertTrue(files["OBSBOT backup", "old.mp4"].exists())
+        self.assertTrue(files["Crowd cam backup", "old.mp4"].exists())
+
+
 if __name__ == "__main__":
     unittest.main()
 
