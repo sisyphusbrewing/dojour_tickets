@@ -515,7 +515,19 @@ void loop() {
   if (readerOk && screen != S_SIGNIN && screen != S_AMOUNT && millis() - lastPoll > 150) {
     lastPoll = millis();
     Tag t;
-    if (reader_poll(t)) on_tag(t);
+    // A read that failed part way is tried again by itself about a second
+    // later (reader.cpp). While that goes on, say so, so nobody lifts the
+    // card or thinks nothing is happening; each failed try gets its line in
+    // the start-up messages.
+    static uint8_t toldTries = 0;
+    if (reader_poll(t)) { toldTries = 0; on_tag(t); }
+    else if (reader_trying() && reader_tries() != toldTries) {
+      toldTries = reader_tries();
+      Serial.print("card: reading it again (");
+      Serial.print(reader_card_note());
+      Serial.println(")");
+      if (toldTries == 1) busy("Reading the card...\nLeave it flat on the boulder.");
+    }
   }
 
   // Left alone: go back home.
