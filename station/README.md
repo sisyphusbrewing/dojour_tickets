@@ -136,3 +136,6 @@ How to read the counts:
   to five times, while the card lies there ("card: reading it again", and
   "try 3" on the line of a card that needed three); the screen says "Reading
   the card..." meanwhile.
+  A card just sensed gets a third of a second to land before its first read,
+  and while writing a card the station keeps looking for it for up to a
+  second and a half after a failed step before trying that step again.
