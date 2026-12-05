@@ -132,3 +132,7 @@ How to read the counts:
   were damaged on the way). Since Dec 4 2026 the station reads a card four
   pages per question (8 questions for the whole link instead of 31), so a
   weak signal has far fewer chances to cut it off.
+  A read that fails is also tried again by itself about a second later, up
+  to five times, while the card lies there ("card: reading it again", and
+  "try 3" on the line of a card that needed three); the screen says "Reading
+  the card..." meanwhile.

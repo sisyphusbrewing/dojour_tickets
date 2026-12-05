@@ -1,6 +1,6 @@
 #include "reader.h"
 #include <cassert>
-HardwareSerial Serial1; extern uint8_t mem[135][4]; extern int fake_drop_every, fake_drops; extern uint8_t fake_id;
+HardwareSerial Serial1; extern uint8_t mem[135][4]; extern int fake_drop_every, fake_drops; extern uint8_t fake_id; extern bool fake_gone;
 int main(){
   // blank NTAG215 as shipped
   uint8_t cc[4]={0xE1,0x10,0x3E,0x00}; memcpy(mem[3],cc,4); mem[4][0]=0x03; mem[4][1]=0; mem[4][2]=0xFE;
@@ -42,12 +42,33 @@ int main(){
   assert(!reader_write(code,err));
   fake_drop_every=0; fake_id=1;
 
-  // A card that can't be read at all says so, with the reader's reason.
+  // A card that can't be read at all: the station reads it again by itself
+  // (five tries, about a second apart) and only then says so, with the
+  // reader's reason.
   fake_drop_every=1; for(int k=0;k<10;k++) millis();
-  Tag n; assert(reader_poll(n)); assert(n.kind==TAG_UNREAD);
+  Tag n; int polls=0; while(!reader_poll(n)) { assert(reader_trying()); assert(++polls<200); }
+  assert(n.kind==TAG_UNREAD); assert(reader_tries()==5); assert(!reader_trying()); assert(polls>=4);
   printf("why: %s\n", reader_card_note().c_str());
   assert(reader_card_note().find("couldn't read it (reader code 01)") != std::string::npos);
   assert(reader_card_note().find("chip 0044/00, 7-byte id") == 0);
+  assert(reader_card_note().find("try 5") != std::string::npos);
   fake_drop_every=0;
+
+  // A read that fails twice and then goes through: nobody has to lift the card.
+  memset(mem,0,sizeof mem); memcpy(mem[3],cc,4); mem[4][0]=0x03; mem[4][2]=0xFE;
+  for(int k=0;k<10;k++) millis();
+  fake_drop_every=1; Tag r; assert(!reader_poll(r)); assert(reader_trying());
+  polls=0; while(reader_tries()<2) { assert(!reader_poll(r)); assert(++polls<200); }
+  fake_drop_every=0;
+  polls=0; while(!reader_poll(r)) assert(++polls<200);
+  assert(r.kind==TAG_BLANK); assert(reader_tries()==3);
+  printf("read on try %d: %s\n", reader_tries(), reader_card_note().c_str());
+
+  // Lifted away while the station was still trying: it says it couldn't read it, and stops trying.
+  for(int k=0;k<10;k++) millis();
+  fake_drop_every=1; Tag g; assert(!reader_poll(g)); assert(reader_trying());
+  fake_gone=true; polls=0; while(!reader_poll(g)) assert(++polls<200);
+  assert(g.kind==TAG_UNREAD); assert(!reader_trying());
+  fake_gone=false; fake_drop_every=0;
   puts("all good");
 }

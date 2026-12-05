@@ -15,6 +15,20 @@ static uint8_t lastUid[7];
 static uint8_t lastLen = 0;
 static uint32_t lastSeen = 0;
 
+// A card that let go part way is read again by itself while it lies there
+// (Sam's bench, Dec 4 2026: after a failed read the card can't be found at
+// all for most of a second, so asking again straight away never worked, and
+// the station then gave up until the card was lifted and set down again).
+// So: wait about a second, read it again, up to READ_TRIES times, and only
+// then say it couldn't be read.
+#define READ_TRIES 5
+#define READ_AGAIN_MS 900
+static bool pending = false;      // a read failed and another try is coming
+static uint8_t tries = 0;         // reads of this card so far
+static uint32_t nextTry = 0;
+bool reader_trying() { return pending; }
+uint8_t reader_tries() { return tries; }
+
 bool reader_begin() { return pn_begin(); }
 
 // Has the reader gone quiet since the last time this was asked? True when
@@ -43,7 +57,8 @@ static char why[96];
 String reader_card_note() {
   const PnLast &l = pn_last();
   char b[160];
-  snprintf(b, sizeof b, "chip %02X%02X/%02X, %u-byte id%s%s", l.type[0], l.type[1], l.kind, l.idLen, why[0] ? "; " : "", why);
+  int n = snprintf(b, sizeof b, "chip %02X%02X/%02X, %u-byte id%s%s", l.type[0], l.type[1], l.kind, l.idLen, why[0] ? "; " : "", why);
+  if (tries > 1 && n > 0 && n < (int)sizeof b) snprintf(b + n, sizeof b - n, "; try %u", tries);
   return b;
 }
 
@@ -159,16 +174,42 @@ static void classify(Tag &t) {
 
 bool reader_poll(Tag &t) {
   uint8_t uid[7], len = 0;
-  if (!pn_find(uid, len)) return false;
+  if (!pn_find(uid, len)) {
+    // Lifted away while we were still trying: that is the answer.
+    if (pending && millis() - lastSeen > 2500) {
+      pending = false;
+      memcpy(t.uid, lastUid, lastLen);
+      t.uidLen = lastLen;
+      t.kind = TAG_UNREAD;
+      t.code[0] = 0;
+      return true;
+    }
+    return false;
+  }
   bool same = len == lastLen && memcmp(uid, lastUid, len) == 0;
-  bool fresh = !same || millis() - lastSeen > 1500;   // the same card, lifted and set down again
-  lastSeen = millis();
-  if (!fresh) return false;
-  memcpy(lastUid, uid, len);
-  lastLen = len;
+  if (pending && same) {
+    lastSeen = millis();
+    if ((int32_t)(millis() - nextTry) < 0) return false;   // not yet
+  } else {
+    bool fresh = !same || millis() - lastSeen > 1500;      // the same card, lifted and set down again
+    lastSeen = millis();
+    if (!fresh) return false;
+    pending = false;
+    tries = 0;
+    memcpy(lastUid, uid, len);
+    lastLen = len;
+  }
   memcpy(t.uid, uid, len);
   t.uidLen = len;
   classify(t);
+  lastSeen = millis();
+  tries++;
+  if (t.kind == TAG_UNREAD && tries < READ_TRIES) {
+    pending = true;
+    nextTry = millis() + READ_AGAIN_MS;
+    return false;
+  }
+  pending = false;
   return true;
 }
 
