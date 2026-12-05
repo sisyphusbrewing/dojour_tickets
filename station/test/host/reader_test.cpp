@@ -44,7 +44,7 @@ int main(){
 
   // A card that can't be read at all says so, with the reader's reason.
   fake_drop_every=1; for(int k=0;k<10;k++) millis();
-  Tag n; assert(reader_poll(n)); assert(n.kind==TAG_OTHER);
+  Tag n; assert(reader_poll(n)); assert(n.kind==TAG_UNREAD);
   printf("why: %s\n", reader_card_note().c_str());
   assert(reader_card_note().find("couldn't read it (reader code 01)") != std::string::npos);
   assert(reader_card_note().find("chip 0044/00, 7-byte id") == 0);

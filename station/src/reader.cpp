@@ -78,7 +78,7 @@ static void classify(Tag &t) {
   t.code[0] = 0;
   why[0] = 0;
   uint8_t cc[4];
-  if (!read_page(3, cc)) { snprintf(why, sizeof why, "couldn't read it (reader code %02X)", pn_last().why & 0xFF); return; }
+  if (!read_page(3, cc)) { t.kind = TAG_UNREAD; snprintf(why, sizeof why, "couldn't read it (reader code %02X)", pn_last().why & 0xFF); return; }
   bool unformatted = !cc[0] && !cc[1] && !cc[2] && !cc[3];
   if (!unformatted && (cc[0] != 0xE1 || cc[2] < 0x3E)) {   // not NDEF, or too small
     snprintf(why, sizeof why, "not the kind of card ours are (its label page says %02X %02X %02X %02X)", cc[0], cc[1], cc[2], cc[3]);
@@ -89,6 +89,7 @@ static void classify(Tag &t) {
   uint8_t buf[120];
   for (int p = 0; p < 30; p++)
     if (!read_page(4 + p, buf + p * 4)) {
+      t.kind = TAG_UNREAD;
       snprintf(why, sizeof why, "reading stopped at page %d (reader code %02X)", 4 + p, pn_last().why & 0xFF);
       return;
     }
