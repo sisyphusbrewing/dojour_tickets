@@ -57,6 +57,7 @@ PAD = timedelta(seconds=15)
 MIN_SET = timedelta(seconds=60)       # shorter than this was a mis-press
 KEEP_DRIVE_DAYS = 60
 KEEP_LOCAL_DAYS = 7
+ROOM_TO_SPARE = 5 * 1024 ** 3       # bytes kept free while cutting, for OBS and Windows
 HOME = Path(os.environ.get("USERPROFILE") or Path.home())
 STATE_DIR = HOME / ".sisyphus"
 DONE_FILE = STATE_DIR / "recordings-done.json"
@@ -358,6 +359,55 @@ def save_row(h, row):
     r.raise_for_status()
 
 
+def read_book(path, must=False):
+    """What a small notes file (.json) holds, or {} when it isn't there.
+
+    On Dec 5 2026 the office PC's disk filled up in the middle of a run and two
+    of these files were left empty (0 bytes). An empty file isn't valid JSON, so
+    every run after that would have stopped at its first line, clean-up included,
+    and the disk would never have been cleared. An empty or broken file now
+    counts as "nothing noted yet". The one exception is the list of recordings
+    already handled (must=True): starting that over would cut and upload every
+    recording still on the PC again, over clips fixed by hand, so a broken one
+    stops the run with a plain message instead.
+    """
+    try:
+        text = path.read_text()
+    except FileNotFoundError:
+        return {}
+    try:
+        found = json.loads(text)
+        if isinstance(found, dict):
+            return found
+    except ValueError:
+        pass
+    if must:
+        sys.exit(f"{path.name} is empty or damaged. Not guessing which recordings are done: "
+                 f"put back the newest good copy, then run again.")
+    print(f"{path.name} was empty or damaged; starting it fresh.")
+    return {}
+
+
+def write_book(path, what):
+    """Save a notes file in one step: written beside itself first, then swapped
+    in. A full disk then leaves the old file as it was, never an empty one."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(what, indent=1))
+    os.replace(tmp, path)
+
+
+def room_for(src, folder):
+    """True when the disk has room to cut this recording (Dec 5 2026).
+
+    Cutting writes the whole show once more plus one clip per comic, so it
+    needs about twice the recording's size; 5 GB more is left for OBS and
+    Windows. Without room the recording is left for the next run, and nothing
+    half-written is uploaded or sent to a comic.
+    """
+    need = 2 * src.stat().st_size + ROOM_TO_SPARE
+    return shutil.disk_usage(folder).free >= need
+
+
 def piece_label(out, src, rec_start):
     """'' for the first OBS file of a show, else 'from 8.54PM' (Nov 19 2026).
 
@@ -369,12 +419,12 @@ def piece_label(out, src, rec_start):
     (pieces.json) so a re-run gives a file the same name again.
     """
     book = out / "pieces.json"
-    seen = json.loads(book.read_text()) if book.exists() else {}
+    seen = read_book(book)
     if src.name not in seen:
         local = rec_start.astimezone(CHICAGO)
         clock = f"{local.hour % 12 or 12}.{local.minute:02d}{'PM' if local.hour >= 12 else 'AM'}"
         seen[src.name] = f"from {clock}" if seen else ""
-        book.write_text(json.dumps(seen, indent=1))
+        write_book(book, seen)
     return seen[src.name]
 
 
@@ -478,14 +528,19 @@ def cleanup(done):
 def main():
     load_env()
     STATE_DIR.mkdir(exist_ok=True)
-    done = json.loads(DONE_FILE.read_text()) if DONE_FILE.exists() else {}
-    sizes = json.loads(SIZES_FILE.read_text()) if SIZES_FILE.exists() else {}
+    done = read_book(DONE_FILE, must=True)
+    sizes = read_book(SIZES_FILE)
     h = sign_in()
     obs = Path(os.environ.get("OBS_DIR") or HOME / "Videos")
+    # Clear out what is old enough BEFORE cutting anything, so last week's files
+    # make room for last night's (Dec 5 2026: the disk filled mid-cut and the
+    # clean-up at the end never ran).
+    cleanup(done)
     # Note the size of every handled recording that is still here (also those handled before Nov 26 2026).
     for p in obs.iterdir():
         if p.name in done and p.suffix.lower() in VIDEO:
             sizes[str(p.stat().st_size)] = p.name
+    short = False
     # Skip a file OBS may still be writing (changed in the last 10 minutes).
     fresh = datetime.now().timestamp() - 600
     for src in sorted(p for p in obs.iterdir() if p.suffix.lower() in VIDEO):
@@ -498,7 +553,11 @@ def main():
             print(f"{src.name}: handled before under another name; not cutting it again.")
             if not DRY:
                 done[src.name] = datetime.now(timezone.utc).isoformat()
-                DONE_FILE.write_text(json.dumps(done, indent=1))
+                write_book(DONE_FILE, done)
+            continue
+        if not DRY and not room_for(src, OUT_DIR if OUT_DIR.exists() else obs):
+            print(f"{src.name}: NOT ENOUGH DISK SPACE to cut it; left for the next run.")
+            short = True
             continue
         try:
             # A fresh sign-in for every file: the login lasts an hour and one show's transcript can take
@@ -506,13 +565,15 @@ def main():
             h = sign_in()
             if handle(h, src) and not DRY:
                 done[src.name] = datetime.now(timezone.utc).isoformat()
-                DONE_FILE.write_text(json.dumps(done, indent=1))
+                write_book(DONE_FILE, done)
                 sizes[str(src.stat().st_size)] = src.name
         except Exception as ex:  # one bad file must not stop the rest
             print(f"{src.name}: FAILED {ex}")
     if not DRY:
-        SIZES_FILE.write_text(json.dumps(sizes, indent=1))
+        write_book(SIZES_FILE, sizes)
     cleanup(done)
+    if short:
+        sys.exit(3)  # the log's last line then reads "exit 3": a recording is waiting for disk space
 
 
 if __name__ == "__main__":
