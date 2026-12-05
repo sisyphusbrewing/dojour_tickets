@@ -136,13 +136,25 @@ static bool refused(int m, const uint8_t *out) {
   return false;
 }
 
-bool pn_read(uint8_t page, uint8_t out4[4]) {
-  const uint8_t cmd[] = {0x40, 0x01, 0x30, page};           // to card 1: READ from this page (16 bytes come back)
+// One READ brings back 16 bytes: four pages in a row. Reading a card four
+// pages at a time means a quarter as many exchanges with it, so a card on a
+// weak signal has far fewer chances to slip away part way (Sam's bench, Dec
+// 4 2026: cards found 27 times in 5 minutes and lost every time, at a
+// different page each time, one page per question).
+bool pn_read16(uint8_t page, uint8_t out16[16]) {
+  const uint8_t cmd[] = {0x40, 0x01, 0x30, page};           // to card 1: READ from this page
   uint8_t out[20];
   counts.pages++;
   int m = ask(cmd, sizeof cmd, out, sizeof out, 120);
-  if (m < 5 || out[0] != 0x00) return refused(m, out);      // first byte 00 = the card answered
-  memcpy(out4, out + 1, 4);
+  if (m < 17 || out[0] != 0x00) return refused(m, out);     // first byte 00 = the card answered
+  memcpy(out16, out + 1, 16);
+  return true;
+}
+
+bool pn_read(uint8_t page, uint8_t out4[4]) {
+  uint8_t b[16];
+  if (!pn_read16(page, b)) return false;
+  memcpy(out4, b, 4);
   return true;
 }
 

@@ -70,6 +70,9 @@ int main() {
   assert(pn_read(3, got) && !memcmp(got, cc, 4));
   const uint8_t w[4] = {1, 2, 3, 4};
   assert(pn_write(4, w) && pn_read(4, got) && !memcmp(got, w, 4));
+  // four pages in one read: pages 3, 4, 5 and 6 come back together
+  uint8_t four[16];
+  assert(pn_read16(3, four) && !memcmp(four, cc, 4) && !memcmp(four + 4, w, 4));
 
   // a garbled answer is refused, and the next question is fine again
   garbleNext = true;

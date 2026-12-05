@@ -22,12 +22,12 @@ int main(){
   printf("why: %s\n", reader_card_note().c_str());
   assert(reader_card_note().find("isn't our link") != std::string::npos);
 
-  // A weak signal: every 7th page fails and the card lets go. The station
+  // A weak signal: every 3rd read or write fails and the card lets go. The station
   // finds the card again each time and carries on, so a blank is still read
   // as a blank, written, read back and locked.
   memset(mem,0,sizeof mem); memcpy(mem[3],cc,4); mem[4][0]=0x03; mem[4][2]=0xFE;
-  fake_drop_every=7; fake_drops=0; for(int k=0;k<10;k++) millis();
-  Tag w; assert(reader_poll(w)); assert(w.kind==TAG_BLANK); assert(fake_drops>=4);
+  fake_drop_every=3; fake_drops=0; for(int k=0;k<10;k++) millis();
+  Tag w; assert(reader_poll(w)); assert(w.kind==TAG_BLANK); assert(fake_drops>=2);
   assert(reader_write(code,err)); assert(mem[3][3]==0x0F && mem[2][2]==0xFF);
   for(int k=0;k<10;k++) millis();
   Tag w2; assert(reader_poll(w2)); assert(w2.kind==TAG_OURS && !strcmp(w2.code,code));
