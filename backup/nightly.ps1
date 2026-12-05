@@ -70,10 +70,6 @@ $out = & $restic backup --tag nightly --exclude "$state\restic-pass.txt" --exclu
 if ($LASTEXITCODE -ne 0) { $problems += "restic backup exit $LASTEXITCODE"; Say ($out | Select-Object -Last 5 | Out-String) }
 else { Say (($out | Select-String 'Added to the repository|processed') -join ' | ') }
 
-# Keep 14 nights, 8 weeks, 12 months; drop the rest.
-& $restic forget --tag nightly --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune 2>&1 | Add-Content $log
-if ($LASTEXITCODE -ne 0) { $problems += 'restic forget/prune failed' }
-
 # Sundays: read back a slice of the stored data to prove it's still good.
 if ((Get-Date).DayOfWeek -eq 'Sunday') {
     & $restic check --read-data-subset=5% 2>&1 | Add-Content $log
@@ -103,7 +99,7 @@ if (Test-Path (Split-Path $nas -Parent)) {
         if ($LASTEXITCODE -ne 0) { $nasProblem = "NAS copy exit $LASTEXITCODE" }
     }
     if (-not $nasProblem) {
-        & $restic -r $nas forget --tag nightly --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune 2>&1 | Select-Object -Last 3 | Add-Content $log
+        & $restic -r $nas forget --tag nightly --group-by host --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune 2>&1 | Select-Object -Last 3 | Add-Content $log
         if ($LASTEXITCODE -ne 0) { $nasProblem = 'NAS forget/prune failed' }
     }
     if (-not $nasProblem) {
@@ -116,6 +112,25 @@ if ($nasProblem) {
     Say "NAS: $nasProblem."
     if (Test-Path $nasWorked) { $problems += $nasProblem } else { $nasNote = "NAS copy not working yet ($nasProblem)" }
 }
+
+# How long this PC's own store keeps a night (Dec 5 2026). The long history,
+# 14 nights, 8 weeks and 12 months, lives on the NAS, which has room for it.
+# This PC's store sits on the same disk as the videos themselves, and with the
+# long history it had grown to 224 GB: every show recording stayed in it for
+# months after it was cleared from Videos, and on Dec 5 2026 the disk filled
+# up in the middle of cutting a show. So once tonight's copy to the NAS has
+# worked, this PC keeps only the last 3 nights. On a night the NAS copy did
+# not work, nothing is dropped here beyond the long history, so no night is
+# ever lost before the NAS has it.
+# "--group-by host" matters: without it restic sorts the nights into piles by
+# which folders and files were backed up, a new Companion backup file in
+# Downloads starts a new pile, and "keep 3" keeps 3 of every pile.
+if ($nasNote -like 'NAS copy * snapshots' -and -not $nasProblem) {
+    & $restic forget --tag nightly --group-by host --keep-daily 3 --prune 2>&1 | Add-Content $log
+} else {
+    & $restic forget --tag nightly --group-by host --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune 2>&1 | Add-Content $log
+}
+if ($LASTEXITCODE -ne 0) { $problems += 'restic forget/prune failed' }
 
 $drive = Get-PSDrive -Name ($conf.RESTIC_REPOSITORY.Substring(0, 1)) -ErrorAction SilentlyContinue
 $freeGb = if ($drive) { [math]::Round($drive.Free / 1GB) } else { -1 }

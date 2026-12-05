@@ -25,7 +25,7 @@ handled yet:
    and adds a row to public.recordings. recording_mail.py (GitHub Actions,
    9 AM) emails the headliner their link.
 6. Deletes Drive recordings older than 60 days and local recordings 7 days
-   after they were uploaded.
+   after they were uploaded, the backup cameras' own files included.
 
 Settings live in %USERPROFILE%\\.sisyphus\\recordings.env (never in the repo):
     RECORDER_PASSWORD=...      password of the staff login "recorder"
@@ -503,6 +503,45 @@ def renamed_copy(name, size, done, sizes):
     return None
 
 
+def clear_backup_cameras(obs, done, cutoff):
+    """Delete the backup cameras' files once they are a week old (Sam, Dec 5 2026:
+    "We need to clean up the video files once we are done with them").
+
+    Each show also records the gimbal camera and the crowd camera by themselves,
+    into "OBSBOT backup" and "Crowd cam backup" beside the main recordings. They
+    are only there in case the main picture is bad. Nothing ever cleared them,
+    and by Dec 5 2026 they were 109 GB and the office PC's disk was full in the
+    middle of cutting a show. Any folder there whose name ends in "backup" is
+    treated the same way, so a third camera needs no change here.
+
+    A backup file is kept while a main recording from the same night (started
+    within 12 hours of it) still waits to be cut: if that one turns out to have
+    a bad picture, the backup is what saves the show.
+    """
+    waiting = [p.stat().st_mtime for p in obs.iterdir()
+               if p.is_file() and p.suffix.lower() in VIDEO and p.name not in done]
+    gone = 0
+    for folder in obs.iterdir():
+        if not (folder.is_dir() and folder.name.lower().endswith("backup")):
+            continue
+        for p in folder.iterdir():
+            if not (p.is_file() and p.suffix.lower() in VIDEO):
+                continue
+            made = p.stat().st_mtime
+            if datetime.fromtimestamp(made, timezone.utc) >= cutoff:
+                continue
+            if any(abs(made - w) < 12 * 3600 for w in waiting):
+                continue
+            try:
+                size = p.stat().st_size
+                p.unlink()
+                gone += size
+            except OSError as err:
+                print(f"Couldn't remove an old backup-camera file ({type(err).__name__}); trying again tomorrow.")
+    if gone:
+        print(f"Cleared {gone / 1024 ** 3:.1f} GB of backup-camera files more than {KEEP_LOCAL_DAYS} days old.")
+
+
 def cleanup(done):
     if DRY:
         return
@@ -514,6 +553,7 @@ def cleanup(done):
             for p in [Path(os.environ["OBS_DIR"]) / name]:
                 if p.exists():
                     p.unlink()
+    clear_backup_cameras(Path(os.environ["OBS_DIR"]), done, cutoff)
     for folder in OUT_DIR.glob("*"):
         if folder.is_dir() and datetime.fromtimestamp(folder.stat().st_mtime, timezone.utc) < cutoff:
             # A show folder can hold a "transcripts" folder too; unlinking a

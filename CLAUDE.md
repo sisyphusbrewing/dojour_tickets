@@ -370,7 +370,10 @@ Dojour gotchas, learned the hard way:
   2026), 3:15 AM, in `C:\SisyphusBackup\restic` until the PC's 2 TB second
   drive gets a partition (needs one admin click at the PC). The task runs
   `run-backup.ps1`, which pulls `nightly.ps1` and `heartbeat.ps1` from main
-  first. The PC checks in every 10
+  first. The same snapshots are copied to the NAS each night, and the NAS
+  keeps the long history (14 nights, 8 weeks, 12 months); once that copy has
+  worked the PC's own store keeps only 3 nights, because it sits on the same
+  disk as the videos and that disk filled up on Dec 5 2026. The PC checks in every 10
   minutes (`device_heartbeat()`, which also puts its power settings back to
   never sleep) and `schedule_notify.py` emails Sam when it goes quiet for 30
   minutes, comes back, or a backup fails or is missed. Rules in
@@ -410,6 +413,10 @@ Dojour gotchas, learned the hard way:
 - **Show recordings** are cut on the office PC at 4 AM by
   `av/recordings/split_and_share.py` (one clip per comic, uploaded to Drive,
   a row each in `recordings`); `recording_mail.py` emails the links at 9 AM.
+  The same job clears the PC a week later: the raw recordings, the clips, and
+  the backup cameras' own files (any folder in Videos whose name ends in
+  "backup"; Sam, Dec 5 2026: "We need to clean up the video files once we are
+  done with them"). It won't cut a show without about twice its size free.
   The Task Scheduler task runs the plain local file
   `av/recordings/run-recordings.ps1`, which pulls the newest script and runs
   it. **A scheduled task on the office PC must only ever run a local file
