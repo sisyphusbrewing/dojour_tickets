@@ -1,0 +1,558 @@
+{
+ "bed": 256.0,
+ "filaments": {
+  "1": "charcoal",
+  "2": "slate",
+  "3": "white",
+  "4": "gray"
+ },
+ "plates": [
+  {
+   "name": "1 Hill",
+   "note": "slate with the white line (and the words under it, when they are set), front face down; supports under the light slot and the two foot slots",
+   "colours": [
+    "slate",
+    "white"
+   ],
+   "tower": [
+    60.0,
+    197.5
+   ],
+   "brim": {
+    "type": "outer_only",
+    "width": 5.0
+   },
+   "objects": [
+    {
+     "piece": "hill",
+     "at": [
+      128.0,
+      93.75
+     ],
+     "parts": [
+      {
+       "file": "hill - slate.stl",
+       "colour": "slate",
+       "filament": 2
+      },
+      {
+       "file": "hill - white.stl",
+       "colour": "white",
+       "filament": 3
+      },
+      {
+       "file": "supports/hill support here.stl",
+       "role": "support_enforcer",
+       "filament": 2
+      }
+     ]
+    }
+   ],
+   "support": {
+    "type": "tree(manual)",
+    "plate_only": true
+   }
+  },
+  {
+   "name": "2 Guest side",
+   "note": "slate plate with white GIFT CARDS, face down",
+   "colours": [
+    "slate",
+    "white"
+   ],
+   "tower": [
+    198.0,
+    190.0
+   ],
+   "brim": {
+    "type": "outer_only",
+    "width": 5.0
+   },
+   "objects": [
+    {
+     "piece": "back plate",
+     "at": [
+      128.0,
+      59.42
+     ],
+     "parts": [
+      {
+       "file": "back plate - slate.stl",
+       "colour": "slate",
+       "filament": 2
+      },
+      {
+       "file": "back plate - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "3 Base",
+   "note": "charcoal, one colour",
+   "colours": [
+    "charcoal"
+   ],
+   "tower": null,
+   "brim": null,
+   "objects": [
+    {
+     "piece": "base",
+     "at": [
+      128.0,
+      128.0
+     ],
+     "parts": [
+      {
+       "file": "base - charcoal.stl",
+       "colour": "charcoal",
+       "filament": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "4 Boulder",
+   "note": "gray, one colour, flat top on the bed",
+   "colours": [
+    "gray"
+   ],
+   "tower": null,
+   "brim": {
+    "type": "outer_and_inner",
+    "width": 5.0
+   },
+   "objects": [
+    {
+     "piece": "boulder",
+     "at": [
+      128.0,
+      128.0
+     ],
+     "parts": [
+      {
+       "file": "boulder - gray.stl",
+       "colour": "gray",
+       "filament": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "5 Logo top",
+   "note": "charcoal with the white and blue logo, face down",
+   "colours": [
+    "charcoal",
+    "slate",
+    "white"
+   ],
+   "tower": [
+    170.0,
+    110.0
+   ],
+   "brim": null,
+   "objects": [
+    {
+     "piece": "logo top",
+     "at": [
+      85.0,
+      128.0
+     ],
+     "parts": [
+      {
+       "file": "logo top - charcoal.stl",
+       "colour": "charcoal",
+       "filament": 1
+      },
+      {
+       "file": "logo top - slate.stl",
+       "colour": "slate",
+       "filament": 2
+      },
+      {
+       "file": "logo top - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "6 White pieces",
+   "note": "white, one colour: the little man, the light's holder, the reader's two tabs and the small parts",
+   "colours": [
+    "white"
+   ],
+   "tower": null,
+   "brim": {
+    "type": "outer_only",
+    "width": 5.0
+   },
+   "objects": [
+    {
+     "piece": "light trough",
+     "at": [
+      79.4,
+      39.55
+     ],
+     "parts": [
+      {
+       "file": "light trough - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "light strip",
+     "at": [
+      59.85,
+      62.02
+     ],
+     "parts": [
+      {
+       "file": "light strip - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "reader tab (print 2)",
+     "at": [
+      164.02,
+      32.92
+     ],
+     "parts": [
+      {
+       "file": "reader tab (print 2) - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "reader tab (print 2)#2",
+     "at": [
+      185.02,
+      32.92
+     ],
+     "parts": [
+      {
+       "file": "reader tab (print 2) - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "man near leg",
+     "at": [
+      220.91,
+      49.32
+     ],
+     "parts": [
+      {
+       "file": "man near leg - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "man far body",
+     "at": [
+      172.45,
+      72.09
+     ],
+     "parts": [
+      {
+       "file": "man far body - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "man near body",
+     "at": [
+      34.09,
+      86.45
+     ],
+     "parts": [
+      {
+       "file": "man near body - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "man far leg",
+     "at": [
+      84.04,
+      89.53
+     ],
+     "parts": [
+      {
+       "file": "man far leg - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "man near arm",
+     "at": [
+      133.84,
+      71.99
+     ],
+     "parts": [
+      {
+       "file": "man near arm - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "man far arm",
+     "at": [
+      199.79,
+      97.21
+     ],
+     "parts": [
+      {
+       "file": "man far arm - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "light key (print 2)",
+     "at": [
+      227.5,
+      81.0
+     ],
+     "parts": [
+      {
+       "file": "light key (print 2) - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "light key (print 2)#2",
+     "at": [
+      227.5,
+      91.0
+     ],
+     "parts": [
+      {
+       "file": "light key (print 2) - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "foot washer",
+     "at": [
+      114.5,
+      93.75
+     ],
+     "parts": [
+      {
+       "file": "foot washer - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "7 Guest side, logo top, screen tabs",
+   "note": "the guest side and the logo top face down, and the four white tabs that hold the screen",
+   "colours": [
+    "charcoal",
+    "slate",
+    "white"
+   ],
+   "tower": [
+    198.0,
+    190.0
+   ],
+   "brim": {
+    "type": "outer_only",
+    "width": 5.0
+   },
+   "objects": [
+    {
+     "piece": "back plate",
+     "at": [
+      128.0,
+      59.42
+     ],
+     "parts": [
+      {
+       "file": "back plate - slate.stl",
+       "colour": "slate",
+       "filament": 2
+      },
+      {
+       "file": "back plate - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "logo top",
+     "at": [
+      61.88,
+      168.72
+     ],
+     "parts": [
+      {
+       "file": "logo top - charcoal.stl",
+       "colour": "charcoal",
+       "filament": 1
+      },
+      {
+       "file": "logo top - slate.stl",
+       "colour": "slate",
+       "filament": 2
+      },
+      {
+       "file": "logo top - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ],
+     "no_brim": true
+    },
+    {
+     "piece": "screen tab (print 4)",
+     "at": [
+      127.85,
+      126.24
+     ],
+     "parts": [
+      {
+       "file": "screen tab (print 4) - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "screen tab (print 4)#2",
+     "at": [
+      153.85,
+      126.24
+     ],
+     "parts": [
+      {
+       "file": "screen tab (print 4) - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "screen tab (print 4)#3",
+     "at": [
+      179.85,
+      126.24
+     ],
+     "parts": [
+      {
+       "file": "screen tab (print 4) - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "screen tab (print 4)#4",
+     "at": [
+      205.85,
+      126.24
+     ],
+     "parts": [
+      {
+       "file": "screen tab (print 4) - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "8 Reader spacer and tabs",
+   "note": "white, one colour: the frame that goes between the logo top and the card reader, and the two tabs that hold the reader under it",
+   "colours": [
+    "white"
+   ],
+   "tower": null,
+   "brim": {
+    "type": "outer_only",
+    "width": 5.0
+   },
+   "objects": [
+    {
+     "piece": "reader spacer",
+     "at": [
+      29.35,
+      46.2
+     ],
+     "parts": [
+      {
+       "file": "reader spacer - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "reader tab (print 2)",
+     "at": [
+      64.02,
+      32.92
+     ],
+     "parts": [
+      {
+       "file": "reader tab (print 2) - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    },
+    {
+     "piece": "reader tab (print 2)#2",
+     "at": [
+      85.02,
+      32.92
+     ],
+     "parts": [
+      {
+       "file": "reader tab (print 2) - white.stl",
+       "colour": "white",
+       "filament": 3
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
