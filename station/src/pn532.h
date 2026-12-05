@@ -15,6 +15,7 @@
 bool pn_begin();                                    // wake the reader; false if it doesn't answer
 bool pn_find(uint8_t uid[7], uint8_t &len);         // is a card on it right now? Its id if so
 bool pn_read(uint8_t page, uint8_t out[4]);         // read one 4-byte page of that card
+bool pn_read16(uint8_t page, uint8_t out[16]);      // read four pages in a row in one go
 bool pn_write(uint8_t page, const uint8_t in[4]);   // write one page; true only if the card said yes
 
 // Counts since start-up, for the start-up messages and for noticing a reader

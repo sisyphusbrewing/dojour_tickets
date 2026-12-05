@@ -22,6 +22,7 @@ static bool ok() {
   return held;
 }
 bool pn_read(uint8_t p, uint8_t out[4]) { if (!ok()) return false; memcpy(out, mem[p], 4); return true; }
+bool pn_read16(uint8_t p, uint8_t out[16]) { if (!ok()) return false; for (int i = 0; i < 4; i++) memcpy(out + 4 * i, mem[(p + i) % 135], 4); return true; }
 bool pn_write(uint8_t p, const uint8_t d[4]) {
   if (!ok()) return false;
   if (p==2) { mem[2][2]|=d[2]; mem[2][3]|=d[3]; return true; }

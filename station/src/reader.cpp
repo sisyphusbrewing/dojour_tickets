@@ -53,16 +53,36 @@ String reader_card_note() {
 // then ask again. A different card in its place stops the job at once.
 static bool same_card_again() {
   uint8_t uid[7], len = 0;
-  for (int tries = 0; tries < 3; tries++)
+  for (int tries = 0; tries < 5; tries++)
     if (pn_find(uid, len)) return len == lastLen && memcmp(uid, lastUid, len) == 0;
   return true;   // not found this time: let the next try at the page decide
 }
-static bool read_page(uint8_t page, uint8_t out[4]) {
+// The reader's code for the FIRST failure of the page that stopped a read.
+// The last one is nearly always 27 ("no card held"), because by then the
+// card has gone and asking it again finds nothing; the first says why it
+// went (Dec 4 2026: every failure printed 27, which told us nothing).
+static int16_t firstWhy = 0;
+static bool read4(uint8_t page, uint8_t out[16]) {
   for (int tries = 0; tries < 4; tries++) {
-    if (pn_read(page, out)) return true;
+    if (pn_read16(page, out)) return true;
+    if (tries == 0) firstWhy = pn_last().why;
     if (!same_card_again()) return false;
   }
   return false;
+}
+static bool read_page(uint8_t page, uint8_t out[4]) {
+  uint8_t b[16];
+  if (!read4(page, b)) return false;
+  memcpy(out, b, 4);
+  return true;
+}
+// "reader code 27" or "reader code 27, first 01"
+static const char *codes() {
+  static char b[40];
+  int last = pn_last().why & 0xFF, first = firstWhy & 0xFF;
+  if (first == last) snprintf(b, sizeof b, "reader code %02X", last);
+  else snprintf(b, sizeof b, "reader code %02X, first %02X", last, first);
+  return b;
 }
 static bool write_page(uint8_t page, const uint8_t in[4]) {
   for (int tries = 0; tries < 4; tries++) {
@@ -77,8 +97,11 @@ static void classify(Tag &t) {
   t.kind = TAG_OTHER;
   t.code[0] = 0;
   why[0] = 0;
-  uint8_t cc[4];
-  if (!read_page(3, cc)) { t.kind = TAG_UNREAD; snprintf(why, sizeof why, "couldn't read it (reader code %02X)", pn_last().why & 0xFF); return; }
+  // Pages 3 to 34 in eight reads of four pages: page 3 is the label page,
+  // 4 on hold the link.
+  uint8_t all[32 * 4];
+  uint8_t *cc = all, *buf = all + 4;
+  if (!read4(3, all)) { t.kind = TAG_UNREAD; snprintf(why, sizeof why, "couldn't read it (%s)", codes()); return; }
   bool unformatted = !cc[0] && !cc[1] && !cc[2] && !cc[3];
   if (!unformatted && (cc[0] != 0xE1 || cc[2] < 0x3E)) {   // not NDEF, or too small
     snprintf(why, sizeof why, "not the kind of card ours are (its label page says %02X %02X %02X %02X)", cc[0], cc[1], cc[2], cc[3]);
@@ -86,18 +109,18 @@ static void classify(Tag &t) {
   }
   bool writable = unformatted || cc[3] == 0x00;
 
-  uint8_t buf[120];
-  for (int p = 0; p < 30; p++)
-    if (!read_page(4 + p, buf + p * 4)) {
+  for (int p = 7; p < 35; p += 4)
+    if (!read4(p, all + (p - 3) * 4)) {
       t.kind = TAG_UNREAD;
-      snprintf(why, sizeof why, "reading stopped at page %d (reader code %02X)", 4 + p, pn_last().why & 0xFF);
+      snprintf(why, sizeof why, "reading stopped at page %d (%s)", p, codes());
       return;
     }
+  const size_t bufLen = sizeof all - 4;   // pages 4 to 34
   snprintf(why, sizeof why, "it holds something that isn't our link");
 
   size_t i = 0;
-  while (i < sizeof buf && (buf[i] == 0x01 || buf[i] == 0x02)) i += 2 + buf[i + 1];   // lock/memory TLVs
-  if (i >= sizeof buf) return;
+  while (i < bufLen && (buf[i] == 0x01 || buf[i] == 0x02)) i += 2 + buf[i + 1];   // lock/memory TLVs
+  if (i >= bufLen) return;
   if (buf[i] == 0x00 || buf[i] == 0xFE || (buf[i] == 0x03 && buf[i + 1] == 0x00)) {
     if (writable) { t.kind = TAG_BLANK; why[0] = 0; }
     else snprintf(why, sizeof why, "empty, but locked");
@@ -105,7 +128,7 @@ static void classify(Tag &t) {
   }
   if (buf[i] != 0x03) return;
   size_t len = buf[i + 1], r = i + 2;
-  if (len == 0xFF || r + len > sizeof buf) return;
+  if (len == 0xFF || r + len > bufLen) return;
 
   uint8_t hdr = buf[r], typeLen = buf[r + 1];
   if (!(hdr & 0x10)) return;                           // only short records
@@ -113,7 +136,7 @@ static void classify(Tag &t) {
   size_t idLen = (hdr & 0x08) ? buf[r + 3] : 0;
   size_t ty = r + 3 + ((hdr & 0x08) ? 1 : 0);
   size_t pay = ty + typeLen + idLen;
-  if (typeLen != 1 || buf[ty] != 'U' || pay + payLen > sizeof buf) return;
+  if (typeLen != 1 || buf[ty] != 'U' || pay + payLen > bufLen) return;
 
   // Find the code after ".../gift/?c=". Cards written by hand with NFC Tools
   // may spell the start differently (http, www), so look for the end part.
@@ -184,9 +207,10 @@ bool reader_write(const char *code, String &err) {
   // was cut short last time). Then just finish the lock.
   bool already = cc[3] != 0x00;
   if (already) {
-    for (size_t p = 0; p < n / 4; p++) {
-      uint8_t got[4];
-      if (!read_page(4 + p, got) || memcmp(got, msg + p * 4, 4) != 0) {
+    for (size_t p = 0; p < n / 4; p += 4) {
+      uint8_t got[16];
+      size_t k = (n / 4 - p < 4 ? n / 4 - p : 4) * 4;
+      if (!read4(4 + p, got) || memcmp(got, msg + p * 4, k) != 0) {
         err = "This card is locked. Use a new blank one."; return false;
       }
     }
@@ -195,10 +219,11 @@ bool reader_write(const char *code, String &err) {
   for (size_t p = 0; !already && p < n / 4; p++)
     if (!write_page(4 + p, msg + p * 4)) { err = "The card moved while writing. Set it down again."; return false; }
 
-  // Read it back: it has to say exactly what we wrote.
-  for (size_t p = 0; p < n / 4; p++) {
-    uint8_t got[4];
-    if (!read_page(4 + p, got) || memcmp(got, msg + p * 4, 4) != 0) {
+  // Read it back, four pages at a time: it has to say exactly what we wrote.
+  for (size_t p = 0; p < n / 4; p += 4) {
+    uint8_t got[16];
+    size_t k = (n / 4 - p < 4 ? n / 4 - p : 4) * 4;
+    if (!read4(4 + p, got) || memcmp(got, msg + p * 4, k) != 0) {
       err = "The card didn't read back right. Set it down again."; return false;
     }
   }

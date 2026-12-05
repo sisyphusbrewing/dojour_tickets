@@ -123,3 +123,12 @@ How to read the counts:
   card. "refused" counts pages the card didn't give up; a few now and then
   are retried without anyone noticing, a lot means the card is too far away
   or moving.
+- **"couldn't read all of it" again and again, stopping at a different page
+  each time:** the reader finds the card and loses it part way, a weak
+  signal. The brackets give the reader's code for the page that stopped it
+  and, when it differs, the code from that page's first try ("reader code
+  27, first 01"). 27 alone only says the card was gone by the last try; the
+  first code says why it went (01: it stopped answering, 02/03/05: its answers
+  were damaged on the way). Since Dec 4 2026 the station reads a card four
+  pages per question (8 questions for the whole link instead of 31), so a
+  weak signal has far fewer chances to cut it off.
