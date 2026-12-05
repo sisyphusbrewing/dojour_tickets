@@ -23,6 +23,11 @@ static uint32_t lastSeen = 0;
 // then say it couldn't be read.
 #define READ_TRIES 5
 #define READ_AGAIN_MS 900
+// A card is sensed while it is still on its way down in someone's hand, and
+// a read begun that instant is the one that fails (Sam, Dec 4 2026: "The
+// first scan never seems to work"). So a card just sensed is given a moment
+// to land before its first read.
+#define SETTLE_MS 350
 static bool pending = false;      // a read failed and another try is coming
 static uint8_t tries = 0;         // reads of this card so far
 static uint32_t nextTry = 0;
@@ -66,10 +71,21 @@ String reader_card_note() {
 // nudged, or the signal dipped), and asking again gets nothing until the
 // reader finds it afresh. So: find it again, make sure it is the same card,
 // then ask again. A different card in its place stops the job at once.
+// While WRITING a card the station is patient about it: after a failed
+// exchange the card can't be found for most of a second (measured Dec 4
+// 2026), so it keeps looking for up to a second and a half before the next
+// try at the page. Reading doesn't wait here; a failed read is done again
+// from the top a second later instead (reader_poll), which keeps the screen
+// alive.
+static bool patient = false;
 static bool same_card_again() {
   uint8_t uid[7], len = 0;
-  for (int tries = 0; tries < 5; tries++)
-    if (pn_find(uid, len)) return len == lastLen && memcmp(uid, lastUid, len) == 0;
+  uint32_t t0 = millis();
+  do {
+    for (int tries = 0; tries < 5; tries++)
+      if (pn_find(uid, len)) return len == lastLen && memcmp(uid, lastUid, len) == 0;
+    if (patient) delay(100);
+  } while (patient && millis() - t0 < 1500);
   return true;   // not found this time: let the next try at the page decide
 }
 // The reader's code for the FIRST failure of the page that stopped a read.
@@ -175,9 +191,11 @@ static void classify(Tag &t) {
 bool reader_poll(Tag &t) {
   uint8_t uid[7], len = 0;
   if (!pn_find(uid, len)) {
-    // Lifted away while we were still trying: that is the answer.
+    // Lifted away while we were still trying: that is the answer. (A card
+    // that only passed by, never read once, is nothing to report.)
     if (pending && millis() - lastSeen > 2500) {
       pending = false;
+      if (!tries) return false;
       memcpy(t.uid, lastUid, lastLen);
       t.uidLen = lastLen;
       t.kind = TAG_UNREAD;
@@ -194,10 +212,12 @@ bool reader_poll(Tag &t) {
     bool fresh = !same || millis() - lastSeen > 1500;      // the same card, lifted and set down again
     lastSeen = millis();
     if (!fresh) return false;
-    pending = false;
     tries = 0;
     memcpy(lastUid, uid, len);
     lastLen = len;
+    pending = true;                                        // let it land first
+    nextTry = millis() + SETTLE_MS;
+    return false;
   }
   memcpy(t.uid, uid, len);
   t.uidLen = len;
@@ -220,7 +240,14 @@ bool reader_still_there() {
   return millis() - lastSeen < 1500;
 }
 
+static bool write_card(const char *code, String &err);
 bool reader_write(const char *code, String &err) {
+  patient = true;
+  bool ok = write_card(code, err);
+  patient = false;
+  return ok;
+}
+static bool write_card(const char *code, String &err) {
   // Build the message.
   uint8_t msg[128];
   const size_t hostLen = strlen(CARD_LINK_HOST);
