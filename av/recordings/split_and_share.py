@@ -510,21 +510,46 @@ def renamed_copy(name, size, done, sizes):
     return None
 
 
+def nas_archive():
+    """The NAS folder show videos are kept in for good, or None when the NAS can't be reached."""
+    nas = os.environ.get("NAS_RECORDINGS") or NAS_ARCHIVE
+    return nas if Path(nas).parent.exists() else None
+
+
+def copy_clips_to_nas():
+    """Put a copy of every clip still on this PC on the NAS, in the same folders as on Drive.
+
+    It goes over the club's own network, a minute or two a night. Because the
+    NAS then already holds each video, moving it off Drive two weeks later
+    needs no download: rclone sees the same file is there and only removes the
+    Drive one.
+    """
+    nas = nas_archive()
+    if DRY or not nas or not OUT_DIR.exists():
+        return False
+    done = subprocess.run(["rclone", "copy", str(OUT_DIR), nas, "--include", "*.{mp4,mkv,mov}"], check=False)
+    if done.returncode:
+        print(f"Copying clips to the NAS ended with a problem (rclone exit {done.returncode}); trying again tomorrow.")
+    return not done.returncode
+
+
 def archive_old_drive_videos():
     """Move Drive videos older than two weeks to the NAS, keeping their folders.
 
-    rclone copies each file to the NAS, checks the copy against the original,
-    and only then removes it from Drive, for good and not into Drive's trash
-    (the trash still counts against Drive's space for 30 days). When the NAS
-    can't be reached nothing is removed from Drive at all: a video is never
-    deleted without its copy. Returns False when it couldn't run.
+    rclone copies each file to the NAS (or finds it already there), checks the
+    copy against the original, and only then removes it from Drive, for good
+    and not into Drive's trash (the trash still counts against Drive's space
+    for 30 days). When the NAS can't be reached nothing is removed from Drive
+    at all: a video is never deleted without its copy. Folders whose names
+    start with "_" (camera and lineup check pictures) are left alone.
+    Returns False when it couldn't run.
     """
-    nas = os.environ.get("NAS_RECORDINGS") or NAS_ARCHIVE
-    if not Path(nas).parent.exists():
+    nas = nas_archive()
+    if not nas:
         print("The NAS can't be reached, so old Drive videos stay on Drive tonight. Drive may fill up.")
         return False
     done = subprocess.run(["rclone", "move", REMOTE, nas, "--min-age", f"{KEEP_DRIVE_DAYS}d",
-                           "--drive-use-trash=false"], check=False)
+                           "--exclude", "_*/**", "--drive-use-trash=false"], check=False)
     if done.returncode:
         print(f"Moving old Drive videos to the NAS ended with a problem (rclone exit {done.returncode}); "
               f"whatever wasn't copied is still on Drive.")
@@ -639,6 +664,7 @@ def main():
             print(f"{src.name}: FAILED {ex}")
     if not DRY:
         write_book(SIZES_FILE, sizes)
+    copy_clips_to_nas()
     cleanup(done)
     if short:
         sys.exit(3)  # the log's last line then reads "exit 3": a recording is waiting for disk space

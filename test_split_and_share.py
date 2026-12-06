@@ -241,7 +241,18 @@ class DriveToNas(unittest.TestCase):
             first = run.call_args_list[0].args[0]
             self.assertEqual(first[:4], ["rclone", "move", sas.REMOTE, str(Path(tmp) / "recordings")])
             self.assertIn(f"{sas.KEEP_DRIVE_DAYS}d", first)
+            self.assertIn("_*/**", first)  # the check-picture folders stay
             self.assertFalse(any(call.args[0][1] in ("delete", "purge") for call in run.call_args_list))
+
+    def test_tonights_clips_are_copied_to_the_nas_in_the_same_folders(self):
+        import os, tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sas.subprocess, "run") as run, \
+             mock.patch.object(sas, "OUT_DIR", Path(tmp)), mock.patch.object(sas, "DRY", False), \
+             mock.patch.dict(os.environ, {"NAS_RECORDINGS": str(Path(tmp) / "recordings")}):
+            run.return_value.returncode = 0
+            self.assertTrue(sas.copy_clips_to_nas())
+            self.assertEqual(run.call_args.args[0][:4], ["rclone", "copy", tmp, str(Path(tmp) / "recordings")])
 
     def test_comics_are_told_the_same_number_of_days(self):
         import re
