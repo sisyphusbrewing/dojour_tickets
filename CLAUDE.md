@@ -413,6 +413,10 @@ Dojour gotchas, learned the hard way:
 - **Show recordings** are cut on the office PC at 4 AM by
   `av/recordings/split_and_share.py` (one clip per comic, uploaded to Drive,
   a row each in `recordings`); `recording_mail.py` emails the links at 9 AM.
+  Videos stay on Google Drive for two weeks, then the job moves them to the
+  NAS (`\\192.168.86.57\sisyphus\recordings`), copy checked before anything
+  leaves Drive (Sam, Dec 5 2026: "2 weeks on Drive, archive on the NAS"; 60
+  days never fit in Drive). The comic's email gives the same date.
   The same job clears the PC a week later: the raw recordings, the clips, and
   the backup cameras' own files (any folder in Videos whose name ends in
   "backup"; Sam, Dec 5 2026: "We need to clean up the video files once we are
