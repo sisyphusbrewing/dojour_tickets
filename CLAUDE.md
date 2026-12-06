@@ -440,6 +440,18 @@ Dojour gotchas, learned the hard way:
   aims each camera by address (`CAMERA_URL`, `CROWD_CAMERA_URL` in
   `build_companion_config.py`), so the cameras need reserved addresses on the
   router. Checks: `test_showcam.py`.
+- **The stage clock and its green room twin** (`timer/`). The comic's clock
+  counts up from 0:00 and follows the deck's TIMER keys through one database
+  row (`stage_timer`): a web page (`timer/`) and an LED panel on the stage
+  (`timer/led/`, a small board that loads its own code from this site, so
+  merging a change to `code.py` updates and restarts it while no set is
+  running). The green room has the same clock (Sam, Dec 6 2026: "We need a
+  clock in the green room that matches the stage stuff"): a wall clock in blue
+  while nobody is on stage, the stage clock the moment a set starts. It is the
+  same code with one setting: `timer/?room=green` for a screen (no buttons, the
+  green room only watches), `CLOCK_ROOM = "green"` in `settings.toml` for a
+  second LED panel. Both panels run the one `code.py`, so a mistake there
+  breaks the stage clock too: run `test_stage_clock.py` first.
 - **Green room lights** (Sam, Dec 1 2026: "Govee lights are all in the green
   room" and "Let's come up with a variety of scenes"). Five Govee bulbs and a
   floor lamp, on the same Govee cloud API as the taproom bulbs. The scenes are
@@ -541,7 +553,7 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    in dry-run mode if it has one, open the page in Playwright on desktop and
    phone width, or query the data that should have changed. Say what you
    checked. "Should work" is not done.
-3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam`
+3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock`
    (`pip install requests icalendar recurring-ical-events` first).
    They also run on every pull request. Tests must not depend on today's date;
    build show dates relative to now. Never skip or delete a test to go green.

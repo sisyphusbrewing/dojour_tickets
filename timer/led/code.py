@@ -39,6 +39,15 @@ WHITE = 0xB4B4B4  # not full white: plenty from the stage, less glow
 RED = 0xFF0000
 IDLE = 0x101010
 DIM = 0x505050  # the small "left" line: readable, but the big time wins
+BLUE = 0x2060C0  # the time of day in the green room (the logo's blue, as an LED shows it)
+
+# The same clock also hangs in the green room (Sam, Dec 6 2026: "We need a clock in
+# the green room that matches the stage stuff"). One line in that board's
+# settings.toml, CLOCK_ROOM = "green", is the only difference between the two.
+# The green room one is a wall clock (time of day, in blue) while nobody is on
+# stage, and the moment a set starts it turns into the stage clock, so whoever is
+# up next can see how long the comic on stage has done and has left.
+GREEN_ROOM = os.getenv("CLOCK_ROOM", "") == "green"
 
 # What the clock says to the comic (Sam, Oct 28 2026). The deck's WRAP IT UP key
 # (timer_light) shows the first one at any time.
@@ -361,6 +370,27 @@ def seconds_between(a, b):
     return (db - da) * 86400 + (sb - sa)
 
 
+def wall_clock(text, extra=0.0):
+    """The time of day in Minneapolis, from the server's UTC stamp plus the seconds
+    since we got it: ('7:41', 'PM'). Works out daylight saving itself (second Sunday
+    of March to first Sunday of November, changing at 2 AM), so nobody sets it."""
+    mo, d = int(text[5:7]), int(text[8:10])
+    day, secs = stamp(text)
+    weekday = (day - 719464) % 7  # 0 = Sunday, in UTC
+    last_sunday = d - weekday  # date of the most recent Sunday (may be 0 or less)
+    if 3 < mo < 11:
+        summer = True
+    elif mo == 3:  # summer time starts the second Sunday (the 8th to 14th), 2 AM = 8:00 UTC
+        summer = last_sunday >= 8 and not (weekday == 0 and d <= 14 and secs < 8 * 3600)
+    elif mo == 11:  # and ends the first Sunday (the 1st to 7th), 2 AM = 7:00 UTC
+        summer = not (last_sunday >= 1 and not (weekday == 0 and d <= 7 and secs < 7 * 3600))
+    else:
+        summer = False
+    local = int(secs + extra + (86400 - (5 if summer else 6) * 3600)) % 86400
+    h, m = local // 3600, local % 3600 // 60
+    return "%d:%02d" % ((h + 11) % 12 + 1, m), "PM" if h >= 12 else "AM"
+
+
 def checksum(data):
     c = 0
     for b in data:
@@ -470,6 +500,10 @@ while True:
         was_wrapping = False
         if state["light_now"]:
             show(fmt(state["set_seconds"]), RED, "WRAP IT UP", RED)
+        elif GREEN_ROOM:
+            # green room: nobody is on stage, so be a wall clock
+            t, half = wall_clock(state["now"], time.monotonic() - fetched)
+            show(t, BLUE, half, DIM)
         else:
             # waiting for a start key: READY, not the set length, which comics
             # read as "you have 10 minutes" (Sam, Nov 6 2026)
@@ -489,7 +523,10 @@ while True:
             show(fmt(elapsed), RED, "WRAP IT UP" if flash else fmt(left) + " LEFT", RED)
         elif left > 0:
             lit = state["light_seconds"] > 0 and left <= state["light_seconds"]
-            show(fmt(elapsed), RED if lit else WHITE, fmt(left) + " LEFT", RED if lit else DIM)
+            line = fmt(left) + " LEFT"
+            if GREEN_ROOM and int(time.monotonic() / 3) % 2:
+                line = "ON STAGE"  # so it never reads as the time of day back here
+            show(fmt(elapsed), RED if lit else WHITE, line, RED if lit else DIM)
         else:
             # over time: the comic gets told, with how far over in between
             scroll(fmt(elapsed), OVER if left > -60 else WAY_OVER, fmt(-left) + " OVER")

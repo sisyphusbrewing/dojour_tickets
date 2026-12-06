@@ -11,6 +11,10 @@ famous?" a minute over. Time of day sits small at the top.
 It keeps the screen awake. Tap the screen for buttons (3/5/7/10 min, +/-1, Wrap it up, Stop);
 they hide again after 10 seconds.
 
+**Green room:** https://staff.sisyphusbrewing.com/timer/?room=green is the same clock
+for the green room. While nobody is on stage it shows the time of day in blue; when a
+set starts it shows the stage clock with "On stage" and the time left. No buttons.
+
 State is one row in Supabase (`stage_timer`, migration
 `supabase/migrations/20261016220000_stage_timer.sql`). Every screen counts from
 the server clock and updates the moment anything presses a button.
