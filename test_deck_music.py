@@ -141,6 +141,23 @@ class Bluetooth(unittest.TestCase):
         self.assertIn("f_rtn_aux_p", control(deck.PAGE_MUSIC, 1, 0)["style"]["text"])
 
 
+class Battery(unittest.TestCase):
+    """The deck's battery is always on the top-right key (Sam, Dec 6 2026), and the low
+    warning still wins when it is low."""
+
+    def check(self, key, name):
+        fbs = key["feedbacks"]
+        texts = [fb["style"].get("text", "") for fb in fbs]
+        readout = [t for t in texts if "battery $(custom:deck_battery)%" in t]
+        self.assertTrue(readout and all(t.startswith(name) for t in readout))
+        self.assertIn("$(custom:deck_battery) > 0", fbs[texts.index(readout[0])]["options"]["expression"]["value"])
+        self.assertIn("PLUG IN DECK", texts[-1])   # last one wins on the key
+
+    def test_home_and_show(self):
+        self.check(control(deck.PAGE_HOME, 0, 3), "ALL OFF")
+        self.check(control(deck.PAGE_SHOW, 0, 3), "END SHOW")
+
+
 class WholeDeck(unittest.TestCase):
     def test_level_is_only_remembered_where_music_out_is_checked(self):
         """Any control that remembers the music level must pick its press by music_out,

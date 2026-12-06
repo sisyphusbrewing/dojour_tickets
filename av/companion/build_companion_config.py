@@ -465,6 +465,24 @@ def battery_warning(name):
                 text=f"{name}\\nPLUG IN DECK\\nbatt $(custom:deck_battery)%")
 
 
+# The battery is always on the deck, not only when it is low (Sam, Dec 6 2026: "We should
+# have a battery readout on the stream deck"): the top-right key (ALL OFF / END SHOW) carries
+# a "battery 87%" line. No reading (0) = no line. The low warning above still takes over.
+BATTERY_KNOWN = "$(custom:deck_battery) > 0"
+BATTERY_LINE = "battery $(custom:deck_battery)%"
+
+
+def battery_readout(name, lit=None):
+    """Feedbacks for the top-right key, in order: the battery line, the same with "on now"
+    when this key's look is on (`lit` = (look, colour)), then the low warning."""
+    out = [when(BATTERY_KNOWN, text=f"{name}\\n{BATTERY_LINE}")]
+    if lit:
+        look, colour = lit
+        out.append(when(f"({look_is(look)}) && {BATTERY_KNOWN}", bgcolor=colour, color=WHITE,
+                        text=f"{name}\\non now\\n{BATTERY_LINE}"))
+    return out + [battery_warning(name)]
+
+
 def supabase_call(rpc, body=None, raw_body=None, into=""):
     """Calls one of our Supabase functions (menu board, stage timer). `raw_body` is for a
     body with a Companion variable in it, which Companion fills in when the key is pressed.
@@ -1355,7 +1373,7 @@ def home_page():
                                   look_show() + [lineup_call("load"), walkon("load"), go(PAGE_SHOW)]],
                            step_expression=f"$(custom:room_look) == 'show' ? 2 : ({MUSIC_OUT} ? 3 : 1)",
                            feedbacks=[when(look_is("show"), bgcolor=RED, color=WHITE)]),
-            (0, 3): look_key("ALL OFF", "off", look_off(), 0x555555, extra=[battery_warning("ALL OFF")]),
+            (0, 3): look_key("ALL OFF", "off", look_off(), 0x555555, extra=battery_readout("ALL OFF", ("off", 0x555555))),
             (1, 0): god_mic_key(),
             (1, 1): button("NEXT\\nSONG", bgcolor=GREY, press=[media_key(MEDIA_NEXT)]),
             # PRINT MENUS and REFRESH TV MENU came off the deck (Sam, Nov 19 2026: "we don't need the
@@ -1379,7 +1397,7 @@ def show_page():
                            feedbacks=[feedback(OBS, "recording",
                                                {"bgcolor": RED, "color": WHITE,
                                                 "text": "SHOW IS ON\\nREC\\n$(obs:recording_timecode)"})]),
-            (0, 3): button("END\\nSHOW", bgcolor=GREY, press=[go(PAGE_END)], feedbacks=[battery_warning("END SHOW")]),
+            (0, 3): button("END\\nSHOW", bgcolor=GREY, press=[go(PAGE_END)], feedbacks=battery_readout("END SHOW")),
             (1, 0): god_mic_key(),
             # Tuesday open mic: who is on and who is next (blank any other night)
             (0, 1): on_now_key(),
