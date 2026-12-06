@@ -120,6 +120,27 @@ class MusicKnob(unittest.TestCase):
         self.assertEqual(turns, [["fad_a"]] * 4)
 
 
+class Bluetooth(unittest.TestCase):
+    """The Bluetooth receiver on the mixer's line in (Sam, Dec 6 2026). Its keys must only
+    ever touch the Aux In strip, never the MUSIC channel or a mic."""
+
+    def test_keys_move_only_the_aux_in(self):
+        off, quieter, louder = (control(deck.PAGE_MUSIC, 1, c) for c in (0, 2, 3))
+        self.assertEqual(presses(off), [[("usbMute", {"mute": "2"})]])
+        for key, ticks in ((quieter, "-3"), (louder, "3")):
+            (name, opts), = presses(key)[0]
+            self.assertEqual(name, "usbFad_a")
+            self.assertEqual(opts["ticks"], ticks)
+            self.assertTrue(opts["faderLim"])   # never louder than 0 dB
+            self.assertNotIn("num", opts)
+
+    def test_off_key_turns_red_when_muted(self):
+        fb, = control(deck.PAGE_MUSIC, 1, 0)["feedbacks"]
+        self.assertEqual(fb["definitionId"], "rtn_aux")
+        self.assertEqual(fb["options"]["state"]["value"], "1")
+        self.assertIn("f_rtn_aux_p", control(deck.PAGE_MUSIC, 1, 0)["style"]["text"])
+
+
 class WholeDeck(unittest.TestCase):
     def test_level_is_only_remembered_where_music_out_is_checked(self):
         """Any control that remembers the music level must pick its press by music_out,

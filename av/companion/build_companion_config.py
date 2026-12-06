@@ -1431,6 +1431,27 @@ def mic_page():
     }
 
 
+# Bluetooth: a receiver on the mixer's line in (Aux In), so a phone or laptop can play in the
+# room without the office PC (Sam, Dec 6 2026: "Can we have that volume available to control
+# on the stream deck?"). The mixer treats the Aux In as its own strip, with its own actions.
+BLUETOOTH_STEP = 3  # percent of the fader per tap, the same as the god mic's keys
+
+
+def bluetooth_keys():
+    """MUSIC screen, bottom row: Bluetooth on/off with its level, QUIETER and LOUDER."""
+    fade = dict(duration=0, faderLim=True)  # never push past 0 dB
+    blue = 0x1F4E8C
+    return {
+        (1, 0): button("BLUETOOTH\\nvolume $(xair:f_rtn_aux_p)\\ntap = off", bgcolor=blue,
+                       press=[action(XAIR, "usbMute", mute="2")],
+                       feedbacks=[feedback(XAIR, "rtn_aux", muted("BLUETOOTH\\nIS OFF\\ntap = on"), state="1")]),
+        (1, 2): button("BLUETOOTH\\nQUIETER", bgcolor=blue,
+                       press=[action(XAIR, "usbFad_a", ticks=str(-BLUETOOTH_STEP), **fade)]),
+        (1, 3): button("BLUETOOTH\\nLOUDER", bgcolor=blue,
+                       press=[action(XAIR, "usbFad_a", ticks=str(BLUETOOTH_STEP), **fade)]),
+    }
+
+
 def music_page():
     return {
         "name": "MUSIC",
@@ -1440,6 +1461,7 @@ def music_page():
             (0, 2): button("NEXT\\nSONG", bgcolor=0x16324A, press=[media_key(MEDIA_NEXT)]),
             (0, 3): button("LAST\\nSONG", bgcolor=0x16324A, press=[media_key(MEDIA_PREVIOUS)]),
             (1, 1): music_fade_key(),
+            **bluetooth_keys(),
             **main_controls(),
         },
     }
