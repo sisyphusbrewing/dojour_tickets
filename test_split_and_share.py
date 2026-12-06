@@ -221,6 +221,34 @@ class BackupCameras(unittest.TestCase):
         self.assertTrue(files["Crowd cam backup", "old.mp4"].exists())
 
 
+class DriveToNas(unittest.TestCase):
+    """Sam, Dec 5 2026: two weeks on Drive, then the NAS."""
+    def test_nothing_leaves_drive_when_the_nas_is_away(self):
+        import os, tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sas.subprocess, "run") as run, \
+             mock.patch.dict(os.environ, {"NAS_RECORDINGS": str(Path(tmp) / "gone" / "recordings")}):
+            self.assertFalse(sas.archive_old_drive_videos())
+            run.assert_not_called()
+
+    def test_old_videos_are_moved_not_deleted(self):
+        import os, tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sas.subprocess, "run") as run, \
+             mock.patch.dict(os.environ, {"NAS_RECORDINGS": str(Path(tmp) / "recordings")}):
+            run.return_value.returncode = 0
+            self.assertTrue(sas.archive_old_drive_videos())
+            first = run.call_args_list[0].args[0]
+            self.assertEqual(first[:4], ["rclone", "move", sas.REMOTE, str(Path(tmp) / "recordings")])
+            self.assertIn(f"{sas.KEEP_DRIVE_DAYS}d", first)
+            self.assertFalse(any(call.args[0][1] in ("delete", "purge") for call in run.call_args_list))
+
+    def test_comics_are_told_the_same_number_of_days(self):
+        import re
+        mail = (Path(__file__).parent / "recording_mail.py").read_text()
+        self.assertEqual(int(re.search(r"^KEEP_DAYS = (\d+)", mail, re.M).group(1)), sas.KEEP_DRIVE_DAYS)
+
+
 if __name__ == "__main__":
     unittest.main()
 

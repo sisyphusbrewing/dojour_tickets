@@ -8,7 +8,8 @@ this: each headliner gets one email from Sam with a view-only link to their
 set(s) and the full show, sent to the email on their advance, Bcc booking@.
 If a manager typed an "Email for the video" for the run on the Booking board
 (booking_shows.info, Sam, Nov 18 2026), it goes there instead.
-Links stop working after 60 days, when the PC deletes the files.
+Links stop working after 14 days, when the PC moves the files off Google Drive to the NAS
+(Sam, Dec 5 2026; it was 60 days, which never fit in Drive).
 
 A show where nobody pressed the stage timer is split from the host's intros
 on the PC; only if that finds nothing is there just an "unsorted" full
@@ -42,7 +43,7 @@ PREVIEW_TO = (os.environ.get("PREVIEW_TO") or "").strip()
 DRY_RUN = os.environ.get("DRY_RUN", "").strip().lower() in ("1", "true", "yes")
 BOOKING = "booking@sisyphusbrewing.com"
 CHICAGO = ZoneInfo("America/Chicago")
-KEEP_DAYS = 60
+KEEP_DAYS = 14
 H = {"apikey": SERVICE_KEY, "Authorization": f"Bearer {SERVICE_KEY}"}
 
 

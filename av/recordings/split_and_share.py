@@ -24,8 +24,9 @@ handled yet:
    gdrive:Sisyphus Recordings/<date> <show> <time>/, makes a view-only link,
    and adds a row to public.recordings. recording_mail.py (GitHub Actions,
    9 AM) emails the headliner their link.
-6. Deletes Drive recordings older than 60 days and local recordings 7 days
-   after they were uploaded, the backup cameras' own files included.
+6. Moves Drive recordings older than 14 days to the NAS and deletes local
+   recordings 7 days after they were uploaded, the backup cameras' own files
+   included.
 
 Settings live in %USERPROFILE%\\.sisyphus\\recordings.env (never in the repo):
     RECORDER_PASSWORD=...      password of the staff login "recorder"
@@ -55,7 +56,13 @@ REMOTE = "gdrive:Sisyphus Recordings"
 CHICAGO = ZoneInfo("America/Chicago")
 PAD = timedelta(seconds=15)
 MIN_SET = timedelta(seconds=60)       # shorter than this was a mis-press
-KEEP_DRIVE_DAYS = 60
+# Two weeks on Google Drive, then the NAS (Sam, Dec 5 2026, picked "2 weeks on
+# Drive, archive on the NAS"). It was 60 days, but shows add 7 to 14 GB a night
+# and Drive holds 180 GB with everything else in it, so 60 days never fit: on
+# Dec 5 2026 Drive had 19 GB left. recording_mail.py tells comics the same
+# number of days (its KEEP_DAYS), and test_split_and_share keeps the two equal.
+KEEP_DRIVE_DAYS = 14
+NAS_ARCHIVE = r"\\192.168.86.57\sisyphus\recordings"   # NAS_RECORDINGS in recordings.env overrides it
 KEEP_LOCAL_DAYS = 7
 ROOM_TO_SPARE = 5 * 1024 ** 3       # bytes kept free while cutting, for OBS and Windows
 HOME = Path(os.environ.get("USERPROFILE") or Path.home())
@@ -503,6 +510,28 @@ def renamed_copy(name, size, done, sizes):
     return None
 
 
+def archive_old_drive_videos():
+    """Move Drive videos older than two weeks to the NAS, keeping their folders.
+
+    rclone copies each file to the NAS, checks the copy against the original,
+    and only then removes it from Drive, for good and not into Drive's trash
+    (the trash still counts against Drive's space for 30 days). When the NAS
+    can't be reached nothing is removed from Drive at all: a video is never
+    deleted without its copy. Returns False when it couldn't run.
+    """
+    nas = os.environ.get("NAS_RECORDINGS") or NAS_ARCHIVE
+    if not Path(nas).parent.exists():
+        print("The NAS can't be reached, so old Drive videos stay on Drive tonight. Drive may fill up.")
+        return False
+    done = subprocess.run(["rclone", "move", REMOTE, nas, "--min-age", f"{KEEP_DRIVE_DAYS}d",
+                           "--drive-use-trash=false"], check=False)
+    if done.returncode:
+        print(f"Moving old Drive videos to the NAS ended with a problem (rclone exit {done.returncode}); "
+              f"whatever wasn't copied is still on Drive.")
+    subprocess.run(["rclone", "rmdirs", REMOTE, "--leave-root"], check=False)
+    return not done.returncode
+
+
 def clear_backup_cameras(obs, done, cutoff):
     """Delete the backup cameras' files once they are a week old (Sam, Dec 5 2026:
     "We need to clean up the video files once we are done with them").
@@ -545,8 +574,7 @@ def clear_backup_cameras(obs, done, cutoff):
 def cleanup(done):
     if DRY:
         return
-    subprocess.run(["rclone", "delete", REMOTE, "--min-age", f"{KEEP_DRIVE_DAYS}d"], check=False)
-    subprocess.run(["rclone", "rmdirs", REMOTE, "--leave-root"], check=False)
+    archive_old_drive_videos()
     cutoff = datetime.now(timezone.utc) - timedelta(days=KEEP_LOCAL_DAYS)
     for name, when in list(done.items()):
         if ts(when) < cutoff:
