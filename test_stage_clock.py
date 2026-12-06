@@ -1,0 +1,242 @@
+"""Checks for the LED stage clock (timer/led/code.py) and its green room twin.
+
+The clock's code runs on a small board, not on a computer, so these checks run
+it here against stand-ins for the board's parts (the panel, the Wi-Fi, the
+buttons). They prove two things:
+  - the green room clock tells the right Minneapolis time on any date, through
+    both daylight saving changes, with nobody setting it;
+  - the stage clock still shows what it always did, and the green room one
+    (CLOCK_ROOM = "green" in its settings) differs only where it should.
+Run: python -m unittest test_stage_clock
+"""
+import ast
+import datetime as dt
+import pathlib
+import sys
+import types
+import unittest
+from zoneinfo import ZoneInfo
+
+CODE = pathlib.Path(__file__).parent / "timer" / "led" / "code.py"
+UTC = dt.timezone.utc
+CENTRAL = ZoneInfo("America/Chicago")
+
+
+def iso(t):
+    return t.astimezone(UTC).isoformat(timespec="microseconds")
+
+
+def pure_functions():
+    """stamp() and wall_clock() lifted out of code.py, which can't be imported whole."""
+    tree = ast.parse(CODE.read_text())
+    keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("stamp", "wall_clock")]
+    space = {}
+    exec(compile(ast.Module(keep, []), str(CODE), "exec"), space)
+    return space
+
+
+class Stop(Exception):
+    pass
+
+
+class Thing:
+    """Stands in for any part of the board: takes any setting, answers any call."""
+
+    def __init__(self, *a, **k):
+        self.__dict__.update(k)
+
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        value = Thing()
+        self.__dict__[name] = value
+        return value
+
+    def __call__(self, *a, **k):
+        return Thing()
+
+    def __setitem__(self, k, v):
+        pass
+
+    def __getitem__(self, k):
+        return bytes(4) if isinstance(k, slice) else 0
+
+    def append(self, x):
+        pass
+
+    def fill(self, x):
+        pass
+
+
+def run_clock(room, states, frames=400):
+    """Run the board's loop for a while. states: what the server answers, in turn
+    (the last one repeats). Returns every (big text, small text) it put up."""
+    seen, clock, answers = [], [1000.0], list(states)
+
+    class Label(Thing):
+        pass
+
+    made = []
+
+    def make_label(*a, **k):
+        lab = Label(text=k.get("text", ""), color=k.get("color"))
+        made.append(lab)
+        return lab
+
+    class Response:
+        status_code = 200
+        content = b""
+
+        def __init__(self, data):
+            self.data = data
+
+        def json(self):
+            return dict(self.data)
+
+        def close(self):
+            pass
+
+    class Http:
+        def __init__(self, *a):
+            pass
+
+        def post(self, *a, **k):
+            s = answers.pop(0) if len(answers) > 1 else answers[0]
+            return Response(s(clock[0]) if callable(s) else s)
+
+        def get(self, *a, **k):
+            return Response({})
+
+    fake_time = types.ModuleType("time")
+    fake_time.monotonic = lambda: clock[0]
+    fake_time.monotonic_ns = lambda: int(clock[0] * 1e9)
+
+    def sleep(s):
+        clock[0] += max(s, 0.05)
+        if len(made) >= 2:
+            seen.append((made[0].text, made[1].text))
+        if len(seen) >= frames:
+            raise Stop
+
+    fake_time.sleep = sleep
+    import os as real_os
+    import random  # noqa: F401  (loaded before os is swapped out below)
+    fake_os = types.ModuleType("os")
+    fake_os.__dict__.update({k: v for k, v in real_os.__dict__.items() if not k.startswith("__")})
+    fake_os.getenv = lambda k, d=None: {"CLOCK_ROOM": room}.get(k, d) if room else d
+
+    mods = {"time": fake_time, "os": fake_os}
+    for name in ("adafruit_connection_manager", "bitmaptools", "board", "displayio", "microcontroller",
+                 "keypad", "terminalio", "wifi", "adafruit_display_text", "adafruit_display_text.label",
+                 "adafruit_matrixportal", "adafruit_matrixportal.matrix"):
+        m = types.ModuleType(name)
+        m.__getattr__ = lambda attr, _n=name: Thing()
+        mods[name] = m
+    mods["adafruit_display_text"].label = mods["adafruit_display_text.label"]
+    mods["adafruit_display_text.label"].Label = make_label
+    mods["wifi"].radio = Thing(connected=True)
+    mods["keypad"].Keys = lambda *a, **k: Thing(events=Thing(get=lambda: None))
+    req = types.ModuleType("adafruit_requests")
+    req.Session = Http
+    mods["adafruit_requests"] = req
+    mods["microcontroller"].nvm = Thing()
+    kevin_dir = str(CODE.parent)
+    old = {k: sys.modules.get(k) for k in mods}
+    sys.modules.update(mods)
+    sys.path.insert(0, kevin_dir)
+    try:
+        exec(compile(CODE.read_text(), str(CODE), "exec"), {"__name__": "__main__"})
+    except Stop:
+        pass
+    finally:
+        sys.path.remove(kevin_dir)
+        sys.modules.pop("kevin", None)
+        for k, v in old.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    return seen
+
+
+def server(started_ago=None, set_seconds=600, light_now=False):
+    """What timer_state answers: stopped, or a set that began started_ago seconds ago."""
+    base = dt.datetime.now(UTC).replace(hour=1, minute=41, second=0, microsecond=0)  # 7:41 or 8:41 PM Central
+
+    def answer(mono):
+        now = base + dt.timedelta(seconds=mono - 1000)
+        return {"now": iso(now), "set_seconds": set_seconds, "light_seconds": 60, "light_now": light_now,
+                "started_at": None if started_ago is None else iso(base - dt.timedelta(seconds=started_ago))}
+
+    return answer, base
+
+
+class WallClock(unittest.TestCase):
+    def test_right_time_all_year(self):
+        f = pure_functions()
+        year = dt.datetime.now(UTC).year
+        t = dt.datetime(year, 1, 1, tzinfo=UTC)
+        while t.year < year + 2:  # every 37 minutes for two years
+            local = t.astimezone(CENTRAL)
+            want = ("%d:%02d" % ((local.hour + 11) % 12 + 1, local.minute), "PM" if local.hour >= 12 else "AM")
+            self.assertEqual(f["wall_clock"](iso(t)), want, t)
+            t += dt.timedelta(minutes=37)
+
+    def test_the_hour_around_each_change(self):
+        f = pure_functions()
+        for year in range(2026, 2036):
+            for month in (3, 11):
+                t = dt.datetime(year, month, 1, tzinfo=UTC)
+                while t.month == month and t.day <= 15:  # every minute, first half of the month
+                    local = t.astimezone(CENTRAL)
+                    want = "%d:%02d" % ((local.hour + 11) % 12 + 1, local.minute)
+                    self.assertEqual(f["wall_clock"](iso(t))[0], want, t)
+                    t += dt.timedelta(minutes=1)
+
+    def test_counts_on_between_answers(self):
+        f = pure_functions()
+        t = dt.datetime(2027, 1, 9, 1, 59, 30, tzinfo=UTC)
+        self.assertEqual(f["wall_clock"](iso(t), 45), ("8:00", "PM"))
+
+
+class Rooms(unittest.TestCase):
+    def test_stage_waits_on_ready(self):
+        answer, _ = server()
+        seen = run_clock("", [answer])
+        self.assertEqual(seen[-1], ("READY", ""))
+
+    def test_green_room_is_a_wall_clock_when_nobody_is_on(self):
+        answer, base = server()
+        seen = run_clock("green", [answer])
+        local = base.astimezone(CENTRAL)
+        self.assertEqual(seen[-1], ("%d:41" % ((local.hour + 11) % 12 + 1), "PM"))
+        self.assertNotIn("READY", [big for big, _ in seen])
+
+    def test_both_show_the_same_set(self):
+        for room in ("", "green"):
+            answer, _ = server(started_ago=125)  # 2:05 in, 7:55 left
+            seen = run_clock(room, [answer], frames=300)
+            bigs = {big for big, _ in seen[5:]}
+            self.assertTrue(bigs and all(b.startswith("2:") for b in bigs), (room, bigs))
+            smalls = {small for _, small in seen[5:]}
+            self.assertTrue(any(s.endswith(" LEFT") and s.startswith("7:") for s in smalls), (room, smalls))
+            self.assertEqual("ON STAGE" in smalls, room == "green", (room, smalls))
+
+    def test_both_say_wrap_it_up(self):
+        for room in ("", "green"):
+            answer, _ = server(light_now=True)
+            seen = run_clock(room, [answer])
+            self.assertEqual(seen[-1], ("10:00", "WRAP IT UP"), room)
+
+    def test_nothing_is_too_wide_for_the_panel(self):
+        # big text is 12 dots a letter, small 6, on a panel 64 dots wide
+        for room in ("", "green"):
+            for kwargs in ({}, {"started_ago": 125}, {"started_ago": 3725, "set_seconds": 7200}):
+                answer, _ = server(**kwargs)
+                for big, small in run_clock(room, [answer], frames=200):
+                    self.assertLessEqual(len(big), 5, (room, big))
+                    self.assertLessEqual(len(small), 10, (room, small))
+
+
+if __name__ == "__main__":
+    unittest.main()

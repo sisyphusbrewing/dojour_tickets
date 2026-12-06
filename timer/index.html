@@ -42,6 +42,11 @@
     #now { position: fixed; top: 2vh; left: 0; right: 0; text-align: center; color: #4a4646;
       font-weight: 600; font-size: min(4vw, 7vh); letter-spacing: .1em; font-variant-numeric: tabular-nums; }
 
+    /* Green room (?room=green): a wall clock in the logo's blue while nobody is on
+       stage, the stage clock the moment a set starts (Sam, Dec 6 2026). */
+    body.wall #clock { color: #6f9cc0; }
+    body.green #now { color: #918f90; }
+
     #status { position: fixed; bottom: 1.5vh; right: 2vw; width: 1.2vh; height: 1.2vh;
       border-radius: 50%; background: #e0a800; opacity: .8; }
     #status.ok { display: none; }
@@ -117,15 +122,27 @@
       return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     }
 
+    // The green room's copy of this clock: timer/?room=green (Sam, Dec 6 2026: "We need
+    // a clock in the green room that matches the stage stuff"). Same clock, two changes:
+    // while nobody is on stage it shows the time of day, and it has no buttons, so
+    // nobody in the green room can start or stop the comic's clock by touching it.
+    var GREEN = new URLSearchParams(location.search).get('room') === 'green';
+    if (GREEN) document.title = 'Green Room Clock \u00b7 Sisyphus';
+
     var nowEl = document.getElementById('now');
     function render() {
-      var t = new Date(Date.now() + offset).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-      if (nowEl.textContent !== t) nowEl.textContent = t;
+      // always Minneapolis time, whatever the screen's own clock is set to
+      var t = new Date(Date.now() + offset).toLocaleTimeString('en-US',
+        { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' });
+      var wall = GREEN && state && !state.started_at && !state.light_now;
+      var top = wall ? '' : t;  // not twice on one screen
+      if (nowEl.textContent !== top) nowEl.textContent = top;
       if (!state) return;
       var cls, text, label = '';
       if (!state.started_at) {
         cls = 'idle'; text = 'Ready';  // not the set length, which reads as "you have 10 minutes"
         if (state.light_now) { cls = 'light words'; label = text; text = WRAP; }
+        else if (wall) { cls = 'wall'; text = t.replace(/\s*[AP]M$/, ''); label = 'Nobody on stage'; }
       } else {
         // counts up from 0:00 (a countdown makes comics panic, Sam, Oct 28 2026)
         var elapsed = (Date.now() + offset - Date.parse(state.started_at)) / 1000;
@@ -134,7 +151,7 @@
           text = fmt(elapsed);
           if (state.light_now || left <= WRAP_AT) { cls = 'light words'; label = text; text = WRAP; }
           else if (state.light_seconds > 0 && left <= state.light_seconds) { cls = 'light'; label = 'Light'; }
-          else cls = 'running';
+          else { cls = 'running'; if (GREEN) label = 'On stage \u00b7 ' + fmt(left) + ' left'; }
         } else {
           cls = 'light words long'; label = fmt(elapsed); text = left > -60 ? OVER : WAY_OVER;
         }
@@ -142,7 +159,7 @@
       if (clockEl.textContent !== text) clockEl.textContent = text;
       if (labelEl.textContent !== label) labelEl.textContent = label;
       var open = document.body.classList.contains('controls-open');
-      document.body.className = cls + (open ? ' controls-open' : '');
+      document.body.className = cls + (GREEN ? ' green' : '') + (open ? ' controls-open' : '');
     }
 
     // Live updates from the deck, with a slow poll as a safety net.
@@ -176,6 +193,7 @@
         if (document.documentElement.requestFullscreen && !document.fullscreenElement)
           document.documentElement.requestFullscreen().catch(function () {});
         wake();
+        if (GREEN) return;  // the green room only watches
         return openControls();
       }
       if (b.dataset.start) rpc('timer_start', { minutes: +b.dataset.start });

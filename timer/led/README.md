@@ -38,6 +38,25 @@ shakes in red with PENALTY! / BAD COMIC / BOOOOO. Over time, the small line scro
 KNOW WHAT YOU ARE DOING....", then "NO SERIOUSLY.... ARE YOU FAMOUS?" a minute over, with how far
 over in between; the big time keeps counting.
 
+## The green room clock
+
+The green room gets the same clock (Sam, Dec 6 2026: "We need a clock in the
+green room that matches the stage stuff"): same parts, same kit, same files.
+The one difference is a line in that board's `settings.toml`:
+
+    CLOCK_ROOM = "green"
+
+With it the panel is a wall clock while nobody is on stage (the time of day in
+blue, AM or PM underneath; it sets itself and handles daylight saving), and the
+moment the deck starts a set it becomes the stage clock: time done big, and the
+small line trading between "3:21 LEFT" and "ON STAGE". Wrap it up, bonus time,
+the penalty buzzer and Kevin all work the same. Both clocks load the same
+`code.py` from the site, so they always match.
+
+No panel yet? Any screen works today: open
+https://staff.sisyphusbrewing.com/timer/?room=green full screen. It has no
+buttons, so nobody in the green room can start or stop the comic's clock.
+
 ## Updates over Wi-Fi
 
 `boot.py` checks https://staff.sisyphusbrewing.com/timer/led/ every time the

@@ -1,3 +1,6 @@
 # Wi-Fi for the stage clock. Fill in and copy to the CIRCUITPY drive.
 CIRCUITPY_WIFI_SSID = "your-network"
 CIRCUITPY_WIFI_PASSWORD = "your-password"
+# Only on the green room's clock: uncomment the next line. It is then a wall clock
+# while nobody is on stage and the stage clock once a set starts.
+# CLOCK_ROOM = "green"
