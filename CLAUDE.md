@@ -470,6 +470,15 @@ Dojour gotchas, learned the hard way:
   `build_companion_config.py`). Sam's office lights are on the same Govee
   account and are left off the deck on purpose. Checks:
   `test_deck_side_rooms.py`.
+- **The front bar's own deck** (Sam, Dec 7 2026: "I want to get another
+  stream deck for the front bar ... it would just run lights and other basic
+  functions for the bar"). A Stream Deck Neo on an Elgato Network Dock (one
+  PoE Ethernet cable, no computer), ordered Dec 7 and not installed yet. It
+  lives on its own page, `front_bar_page()` in `build_companion_config.py`:
+  BAR LIGHTS ON, DIM and OFF, PRINT MENUS, REFRESH TV MENU, tonight's guest
+  count, and CLOSE UP (the showroom deck's ALL OFF; it asks first and does
+  nothing during a show). No other key there may touch the showroom. Checks:
+  `test_deck_front_bar.py`.
 - **`dial/`** is Dial a Mood, the wall dial by the green room door (Sam, Dec
   2 2026: "an old school push button type mood setting thing ... rotary style
   would be cool"). A 12-click knob and a SET button on a small ESP32 board
@@ -553,7 +562,7 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    in dry-run mode if it has one, open the page in Playwright on desktop and
    phone width, or query the data that should have changed. Say what you
    checked. "Should work" is not done.
-3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock`
+3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock`
    (`pip install requests icalendar recurring-ical-events` first).
    They also run on every pull request. Tests must not depend on today's date;
    build show dates relative to now. Never skip or delete a test to go green.

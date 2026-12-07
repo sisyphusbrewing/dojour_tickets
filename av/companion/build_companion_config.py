@@ -587,7 +587,7 @@ CUSTOM_VARIABLES = {
     "door_total": ("Door count: tickets for that show", 0),
     "door_at": ("Door count: unix time of the last reading (old = don't show it)", 0),
     "music_out": ("Music: 1 while it is faded out for a show (START SHOW, or the FADE OUT key)", 0),
-    "bar_look": ("Front bar lights: on or off, as the deck last set them", "off"),
+    "bar_look": ("Front bar lights: on, dim or off, as a deck last set them", "off"),
     "candles": ("Table candles: 1 while the deck last turned them on (PRE-SHOW or the CANDLES key)", 0),
     "mic": ("Open mic lineup: what the mic_deck function last answered (JSON)", '{"on":false}'),
     # Walk-on songs, written by av/walkon/walkon.py on the office PC
@@ -829,11 +829,24 @@ def bulb_look(level, colour, sku, device):
             govee(None, "range", "brightness", level, sku=sku, device=device)]
 
 
+# DIM on the front bar's own deck (Dec 7 2026): the same colours with every bulb at half its
+# usual brightness, never under 5%. A first pick, Sam's to change.
+TAPROOM_DIM = 0.5
+
+
 def taproom(on):
-    state = [set_var("bar_look", "on" if on else "off")]
+    """The front bar bulbs: True = the usual look, "dim" = the same look at half brightness,
+    False = off. Remembered in bar_look (on, dim or off) so the keys can light up."""
     if not on:
-        return [govee(None, "on_off", "powerSwitch", 0, sku=sku, device=d) for sku, d in TAPROOM_BULBS.values()] + state
-    return [a for name, (sku, d) in TAPROOM_BULBS.items() for a in bulb_look(*TAPROOM_LOOK[name], sku, d)] + state
+        return ([govee(None, "on_off", "powerSwitch", 0, sku=sku, device=d) for sku, d in TAPROOM_BULBS.values()]
+                + [set_var("bar_look", "off")])
+    out = []
+    for name, (sku, d) in TAPROOM_BULBS.items():
+        level, colour = TAPROOM_LOOK[name]
+        if on == "dim":
+            level = max(5, round(level * TAPROOM_DIM))
+        out += bulb_look(level, colour, sku, d)
+    return out + [set_var("bar_look", "dim" if on == "dim" else "on")]
 
 
 def closet(look):
@@ -1287,6 +1300,7 @@ def music_fade_key():
 # The same on HOME and SHOW, so a knob never changes what it does mid-night.
 # --------------------------------------------------------------------------
 PAGE_HOME, PAGE_SHOW, PAGE_END, PAGE_MIC, PAGE_MUSIC, PAGE_LIGHTS, PAGE_CLOCK, PAGE_BAR, PAGE_GREEN = 1, 2, 3, 4, 5, 6, 7, 8, 9
+PAGE_FRONT, PAGE_FRONT_CLOSE = 10, 11  # the front bar's own small deck
 MIC = CHANNEL(1)  # the stage mic. Mics 2-4 are on the MIC page, each on its own knob.
 
 
@@ -1497,11 +1511,71 @@ def bar_page():
             (0, 1): button("BAR\\nLIGHTS\\nON", bgcolor=GREY, press=taproom(True),
                            feedbacks=[when(bar_on, bgcolor=0xB06000, color=WHITE, text="BAR\\nLIGHTS\\non now")]),
             (0, 2): button("BAR\\nLIGHTS\\nOFF", bgcolor=GREY, press=taproom(False),
-                           feedbacks=[when(f"!({bar_on})", bgcolor=0x555555, color=WHITE, text="BAR\\nLIGHTS\\noff now")]),
+                           feedbacks=[when("$(custom:bar_look) == 'off'", bgcolor=0x555555, color=WHITE, text="BAR\\nLIGHTS\\noff now")]),
             (1, 0): button("NEXT\\nSONG", bgcolor=GREY, press=[media_key(MEDIA_NEXT)]),
             (1, 2): print_menu_key(),
             (1, 3): menu_refresh_key(),
             **main_controls(),
+        },
+    }
+
+
+# --------------------------------------------------------------------------
+# The front bar's own deck (Sam, Dec 7 2026: "I want to get another stream deck for the front
+# bar" ... "It can be more simple as it would just run lights and other basic functions for
+# the bar"). A Stream Deck Neo on an Elgato Network Dock: eight keys in two rows, no knobs.
+# It lives on its own page (set as that deck's page in Companion > Surfaces) and never shows
+# the showroom's pages, so nothing pressed at the front bar can touch the mics, the stage or
+# the house lights mid-show. The one key that reaches past the bar is CLOSE UP, which asks
+# first and does nothing while a show is on.
+# Under the keys the Neo has two touch spots and a small screen; they are left plain until the
+# deck is here and we can see how Companion lays them out.
+# --------------------------------------------------------------------------
+FRONT_TONIGHT_TEXT = (
+    f"({DOOR_FRESH}) ? concat($(custom:door_show), ' SHOW\\n', "
+    "$(custom:door_left) < 1 ? 'ALL HERE' : concat($(custom:door_left), ' TO COME')) : 'GUESTS\\nno count\\nright now'"
+)
+
+
+def front_bar_page():
+    def bar_key(text, look, to, lit):
+        return button(f"BAR\\nLIGHTS\\n{text}", bgcolor=GREY, press=taproom(to),
+                      feedbacks=[when(f"$(custom:bar_look) == '{look}'", bgcolor=lit, color=WHITE,
+                                      text=f"BAR\\nLIGHTS\\n{text.lower()} now")])
+
+    return {
+        "name": "FRONT BAR",
+        "controls": {
+            (0, 0): bar_key("ON", "on", True, 0xB06000),
+            (0, 1): bar_key("DIM", "dim", "dim", 0x7A4A10),
+            (0, 2): bar_key("OFF", "off", False, 0x555555),
+            (0, 3): button("CLOSE UP\\neverything\\noff", bgcolor=0x7A1C1C,
+                           steps=[[go(PAGE_FRONT_CLOSE)], []], step_expression=SHOW_IS_ON_STEP,
+                           feedbacks=[when(look_is("show"), bgcolor=DARK, color=WHITE,
+                                           text="CLOSE UP\\nnot during\\nthe show")]),
+            (1, 0): print_menu_key(),
+            (1, 1): menu_refresh_key(),
+            # Reading only: the same guest count the showroom deck's START SHOW key carries.
+            (1, 2): button(FRONT_TONIGHT_TEXT, expression=True, bgcolor=DARK),
+            (2, 1): button("SISYPHUS", bgcolor=BLACK),
+            (2, 2): button("FRONT BAR", bgcolor=BLACK),
+        },
+    }
+
+
+def front_close_page():
+    """"Are you sure?" for CLOSE UP. NO sits where CLOSE UP was, so a double tap cancels
+    itself. YES is the showroom deck's ALL OFF: every light in the building, the candles, the
+    recording and the comic's clock. If a show started while this page was up, YES only goes
+    back."""
+    return {
+        "name": "CLOSE UP?",
+        "controls": {
+            (0, 0): button("TURN\\nEVERYTHING\\nOFF?", bgcolor=BLACK),
+            (0, 3): button("NO\\nGO BACK", bgcolor=BACK_GREY, press=[go(PAGE_FRONT)]),
+            (1, 1): button("YES\\nCLOSE UP\\nall off", bgcolor=RED,
+                           steps=[look_off() + [go(PAGE_FRONT)], [go(PAGE_FRONT)]],
+                           step_expression=SHOW_IS_ON_STEP),
         },
     }
 
@@ -1562,6 +1636,8 @@ PAGES = {
     PAGE_CLOCK: clock_page(),
     PAGE_BAR: bar_page(),
     PAGE_GREEN: green_room_page(),
+    PAGE_FRONT: front_bar_page(),
+    PAGE_FRONT_CLOSE: front_close_page(),
 }
 
 
