@@ -58,6 +58,10 @@
   # Sisyphus: from the $4 fee on (Sam, Nov 18 2026), custom.card_fee is the part
   # that covers card processing; the rest goes to the comics.
   assign sb_card = product.metafields.custom.card_fee.value
+  # Sisyphus: one show can name the comics' part of the fee its own way. The Dose
+  # calls it "Vendor Fee" (Sam, Dec 7 2026). Set custom.fee_label on that show's
+  # product; shows without it read as before.
+  assign sb_fee_label = product.metafields.custom.fee_label.value | strip | escape
   if sb_fee and target != null and price > 0 and sb_door == false
     assign sb_fee_cents = sb_fee | times: 100 | round
     assign sb_base_cents = price | minus: sb_fee_cents
@@ -149,7 +153,9 @@
         {%- if sb_card and sb_card > 0 -%}
           {%- assign sb_card_cents = sb_card | times: 100 | round -%}
           {%- assign sb_comic_cents = sb_fee_cents | minus: sb_card_cents -%}
-          Includes {{ sb_base_cents | money_without_trailing_zeros | replace: '$ ', '$' }} ticket + {{ sb_fee_cents | money_without_trailing_zeros | replace: '$ ', '$' }} fee: {{ sb_comic_cents | money_without_trailing_zeros | replace: '$ ', '$' }} goes to the comics, {{ sb_card_cents | money_without_trailing_zeros | replace: '$ ', '$' }} covers card processing
+          Includes {{ sb_base_cents | money_without_trailing_zeros | replace: '$ ', '$' }} ticket + {{ sb_fee_cents | money_without_trailing_zeros | replace: '$ ', '$' }} fee: {{ sb_comic_cents | money_without_trailing_zeros | replace: '$ ', '$' }} {% if sb_fee_label != blank %}{{ sb_fee_label }}{% else %}goes to the comics{% endif %}, {{ sb_card_cents | money_without_trailing_zeros | replace: '$ ', '$' }} covers card processing
+        {%- elsif sb_fee_label != blank -%}
+          Includes {{ sb_base_cents | money_without_trailing_zeros | replace: '$ ', '$' }} ticket + {{ sb_fee_cents | money_without_trailing_zeros | replace: '$ ', '$' }} {{ sb_fee_label }}
         {%- else -%}
           Includes {{ sb_base_cents | money_without_trailing_zeros | replace: '$ ', '$' }} ticket + {{ sb_fee_cents | money_without_trailing_zeros | replace: '$ ', '$' }} ticketing fee &middot; 100% of the fee goes to performers
         {%- endif %}
