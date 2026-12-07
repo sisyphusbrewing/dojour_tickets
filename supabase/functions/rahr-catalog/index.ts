@@ -4,7 +4,10 @@
 // rahrbsg.com runs on VTEX, whose public catalog API has no CORS headers, so
 // the page asks this function instead. POST { skus: ["663", ...], slugs:
 // ["citra-t-90-hop-pellets-11-lb", ...] } with a signed-in staff session.
-// Returns { skus: { "663": { name, avail } }, slugs: { slug: [{ id, name, avail }] } }.
+// Returns { skus: { "663": { name, avail, link } }, slugs: { slug: [{ id, name, avail }] } }.
+// link is the product page's address on rahrbsg.com (/<link>/p?skuId=663): since Dec 7 2026
+// the page lists each line with a link to its product page, because RahrBSG's cart only keeps
+// lines added from there.
 // Slugs are for hops, whose item changes with each crop year; the page picks one.
 // Read-only public catalog data: nothing is ordered and no RahrBSG login is used.
 
@@ -21,7 +24,7 @@ function respond(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 }
 
-type Item = { id: string; name: string; avail: number };
+type Item = { id: string; name: string; avail: number; link?: string };
 
 // deno-lint-ignore no-explicit-any
 function items(product: any): Item[] {
@@ -55,7 +58,7 @@ Deno.serve(async (req) => {
       ...skus.map(async (s) => {
         const d = await get(`${BASE}?fq=skuId:${s}`);
         const it = items(d?.[0]).find((i) => i.id === s);
-        if (it) outSkus[s] = it;
+        if (it) outSkus[s] = { ...it, link: String(d[0].linkText || "") };
       }),
       ...slugs.map(async (s) => {
         const d = await get(`${BASE}/${s}/p`);
