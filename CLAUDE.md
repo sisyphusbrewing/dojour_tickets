@@ -300,8 +300,10 @@ Dojour gotchas, learned the hard way:
   with that inbox as well"). `personal_inbox.py` (workflow "Personal inbox",
   hourly) keeps one row per conversation in `personal_threads`: who wrote, the
   first lines, still in the inbox or not, whose turn it is. Run by hand it
-  also archives, trashes (never a conversation Sam wrote in) or labels the
-  conversations Claude names. It never sends or writes an email. This is
+  also archives, trashes or marks as spam (never a conversation Sam wrote in)
+  or labels the conversations Claude names, and `sweep` takes Gmail's
+  Promotions, Social and Forums tabs and Updates older than two weeks out of
+  the inbox (archive only). It never sends or writes an email. This is
   Sam's own mail: both of its tables answer to the service key only (no
   staff or manager login), and the address lives in
   `personal_inbox_settings`, never in this repo. Checks:

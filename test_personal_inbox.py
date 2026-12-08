@@ -106,6 +106,34 @@ class ActTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 run("label", ["111"], label=bad)
 
+    def test_spam_refuses_a_conversation_i_wrote_in(self):
+        box, (done, refused, _) = run("spam", ["111", "222"])
+        self.assertEqual((done, refused), (["111"], 1))
+        self.assertEqual(box.stored, [("1,2", "+X-GM-LABELS", "(\\Spam)")])
+
+    def test_sweep_archives_what_gmail_files_as_noise_and_nothing_else(self):
+        class Box:
+            asked, stored = [], []
+
+            def uid(self, cmd, *args):
+                if cmd == "SEARCH":
+                    self.asked.append(args[-1])
+                    return "OK", [b"5 6" if "promotions" in args[-1] else b"9" if "updates" in args[-1] else b""]
+                self.stored.append(args)
+                return "OK", []
+        box = Box()
+        self.assertEqual(p.sweep(box), 3)
+        self.assertEqual(box.stored, [(b"5,6", "-X-GM-LABELS", "(\\Inbox)"), (b"9", "-X-GM-LABELS", "(\\Inbox)")])
+        for words in box.asked:
+            self.assertIn("in:inbox", words)                    # never reaches past the inbox
+            self.assertIn("-is:starred", words)                 # a starred email stays put
+            self.assertNotIn("primary", words)
+        self.assertTrue(any("category:updates older_than:14d" in w for w in box.asked))   # fresh receipts stay
+        box.stored.clear()
+        self.assertEqual(p.sweep(box, dry_run=True), 3)
+        self.assertEqual(box.stored, [])
+        self.assertEqual(p.sweep(box, limit=1), 1)              # stops at the most for one run
+
     def test_dry_run_changes_nothing(self):
         box, (done, _, _) = run("trash", ["111"], dry_run=True)
         self.assertEqual((done, box.stored), (["111"], []))

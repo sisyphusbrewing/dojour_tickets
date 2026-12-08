@@ -20,7 +20,7 @@ on:
       action:
         description: "read, or what to do to the conversations named below"
         type: choice
-        options: [read, archive, trash, label, unlabel]
+        options: [read, archive, trash, spam, label, unlabel, sweep]
         default: read
       keys:
         description: "Conversation keys (gm:<number>), comma-separated, at most 200"
@@ -43,7 +43,7 @@ concurrency:
 jobs:
   inbox:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

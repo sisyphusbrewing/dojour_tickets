@@ -20,8 +20,17 @@ DO (by hand only). Claude names conversations and one thing to do to them:
     archive   take them out of the inbox (they stay in All Mail)
     trash     move them to Trash. Never a permanent delete: Gmail keeps Trash
               for 30 days. Refused for any conversation Sam wrote in.
+    spam      move them to Spam, which also teaches Gmail what junk looks
+              like (Sam, Dec 8 2026: "I get a lot of spam messages in this
+              inbox too"). Gmail keeps Spam for 30 days. Refused for any
+              conversation Sam wrote in.
     label     put a Gmail label on them
     unlabel   take a Gmail label off them
+    sweep     needs no list: takes out of the inbox everything Gmail itself
+              files under Promotions, Social or Forums, and everything under
+              Updates (receipts, notices, statements) older than two weeks.
+              Archive only: every email stays in All Mail. (Sam, Dec 8 2026,
+              picked "Same routine, plus clear old mail".)
 
 It never sends an email and never writes one. Anything that goes out as Sam
 needs his OK on the exact words first, and that is not this script's job.
@@ -41,6 +50,7 @@ stops without an error.
     DAYS=14 python personal_inbox.py                          read further back
     ACTION=archive KEYS=gm:123,gm:456 python personal_inbox.py
     ACTION=label LABEL="Needs Sam" KEYS=gm:123 python personal_inbox.py
+    ACTION=sweep python personal_inbox.py
     DRY_RUN=1 ...                                             change nothing, save nothing
 """
 import imaplib
@@ -48,6 +58,7 @@ import json
 import os
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 
 import requests
 
@@ -60,9 +71,13 @@ IMAP_PASS = (os.environ.get("PERSONAL_IMAP_PASS") or "").replace(" ", "").strip(
 DAYS = int(os.environ.get("DAYS") or 3)
 DRY_RUN = os.environ.get("DRY_RUN", "").strip().lower() in ("1", "true", "yes")
 
-ACTIONS = ("read", "archive", "trash", "label", "unlabel")
+ACTIONS = ("read", "archive", "trash", "spam", "label", "unlabel", "sweep")
 MAX_PER_RUN = 200                       # conversations changed in one go, at most
 TABS = ("promotions", "social", "updates", "forums")
+# What the sweep takes out of the inbox, in Gmail's own search words.
+SWEEP = ("in:inbox category:promotions", "in:inbox category:social", "in:inbox category:forums",
+         "in:inbox category:updates older_than:14d")
+SWEEP_MAX = 30000                       # emails archived by one sweep, at most (the next run carries on)
 # A label name is plain words. Nothing that could end the quotes around it.
 LABEL_OK = re.compile(r"^[\w][\w &./'-]{0,48}$")
 
@@ -188,6 +203,7 @@ def act(box, action, thread_ids, me, label="", dry_run=False):
         raise ValueError("not a label name")
     change = {"archive": ("-X-GM-LABELS", "(\\Inbox)"),
               "trash": ("+X-GM-LABELS", "(\\Trash)"),
+              "spam": ("+X-GM-LABELS", "(\\Spam)"),
               "label": ("+X-GM-LABELS", f'("{label}")'),
               "unlabel": ("-X-GM-LABELS", f'("{label}")')}[action]
     done, refused, missing = [], 0, 0
@@ -198,7 +214,7 @@ def act(box, action, thread_ids, me, label="", dry_run=False):
             missing += 1
             continue
         ask = ",".join(str(u) for u in uids)
-        if action == "trash":
+        if action in ("trash", "spam"):
             # A conversation Sam wrote in is a real one, never junk.
             _, parts = box.uid("FETCH", ask, "(BODY.PEEK[HEADER.FIELDS (FROM)])")
             if any(from_me(p[1], me) for p in parts if isinstance(p, tuple)):
@@ -211,6 +227,25 @@ def act(box, action, thread_ids, me, label="", dry_run=False):
                 continue
         done.append(t)
     return done, refused, missing
+
+
+def sweep(box, dry_run=False, limit=SWEEP_MAX):
+    """Archives what the SWEEP searches find. `box` is open on All Mail.
+    Starred emails are left where they are. Returns how many emails it took
+    out of the inbox (or would have)."""
+    taken = 0
+    for words in SWEEP:
+        status, data = box.uid("SEARCH", None, "X-GM-RAW", f'"{words} -is:starred"')
+        uids = data[0].split() if status == "OK" and data and data[0] else []
+        uids = uids[:max(0, limit - taken)]
+        for i in range(0, len(uids), 500):
+            group = uids[i:i + 500]
+            if not dry_run:
+                status, _ = box.uid("STORE", b",".join(group), "-X-GM-LABELS", "(\\Inbox)")
+                if status != "OK":
+                    return taken
+            taken += len(group)
+    return taken
 
 
 # ---------------------------------------------------------------------------
@@ -239,11 +274,11 @@ def save(rows):
 
 def mark_rows(action, thread_ids):
     """After a change in Gmail, make the saved rows say the same."""
-    if not thread_ids or action not in ("archive", "trash"):
+    if not thread_ids or action not in ("archive", "trash", "spam"):
         return
     body = {"in_inbox": False}
-    if action == "trash":
-        body.update({"status": "trashed", "status_at": "now()"})
+    if action in ("trash", "spam"):
+        body.update({"status": "trashed" if action == "trash" else "spam", "status_at": "now()"})
     for i in range(0, len(thread_ids), 100):
         keys = ",".join(f'"gm:{t}"' for t in thread_ids[i:i + 100])
         requests.patch(f"{SUPABASE_URL}/rest/v1/personal_threads?key=in.({keys})",
@@ -314,6 +349,33 @@ def do_change(action, address):
     return 0
 
 
+def do_sweep(address):
+    box = imaplib.IMAP4_SSL(mail.IMAP_HOST)
+    box.login(address, IMAP_PASS)
+    try:
+        status, _ = box.select('"[Gmail]/All Mail"')
+        if status != "OK":
+            print("Couldn't open All Mail. Nothing done.")
+            return 1
+        taken = sweep(box, DRY_RUN)
+    finally:
+        try:
+            box.logout()
+        except Exception:
+            pass
+    if not DRY_RUN and taken:
+        # The saved rows for those tabs are out of the inbox now too.
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        requests.patch(f"{SUPABASE_URL}/rest/v1/personal_threads",
+                       params={"in_inbox": "is.true", "starred": "is.false",
+                               "or": f"(tab.in.(promotions,social,forums),and(tab.eq.updates,last_at.lt.{cutoff}))"},
+                       headers={**mail.auth(), "Content-Type": "application/json", "Prefer": "return=minimal"},
+                       json={"in_inbox": False}, timeout=30).raise_for_status()
+    print(f"sweep: {'would take' if DRY_RUN else 'took'} {taken} email(s) out of the inbox"
+          + (" (that is the most for one run; run it again)." if taken >= SWEEP_MAX else "."))
+    return 0
+
+
 def main():
     action = (os.environ.get("ACTION") or "read").strip().lower()
     if action not in ACTIONS:
@@ -328,7 +390,9 @@ def main():
     if not address:
         print("No address is saved in personal_inbox_settings. Nothing to do.")
         return 1
-    return do_read(address) if action == "read" else do_change(action, address)
+    if action == "read":
+        return do_read(address)
+    return do_sweep(address) if action == "sweep" else do_change(action, address)
 
 
 if __name__ == "__main__":
