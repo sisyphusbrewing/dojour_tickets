@@ -1,0 +1,63 @@
+name: Personal inbox
+
+# Reads Sam's personal Gmail (read-only) into the database so Claude can help
+# him keep up with it, and, by hand only, archives, trashes or labels the
+# conversations Claude names. It never sends or writes an email.
+# See personal_inbox.py. (Sam, Dec 8 2026: "I need help with that inbox as well")
+#
+# Needs the secret PERSONAL_IMAP_PASS, an app password for that Google
+# account. Until it exists every run says so and stops without an error.
+# This repo's logs are public: the script prints counts only, never names,
+# addresses or subject lines. The address itself is kept in the database.
+
+on:
+  schedule:
+    # Every hour at :17, 7 AM to 11 PM Central (13:17 to 05:17 UTC in winter;
+    # an hour later by the clock in summer)
+    - cron: '17 0-5,13-23 * * *'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "read, or what to do to the conversations named below"
+        type: choice
+        options: [read, archive, trash, label, unlabel]
+        default: read
+      keys:
+        description: "Conversation keys (gm:<number>), comma-separated, at most 200"
+        default: ""
+      label:
+        description: "The Gmail label, for label and unlabel"
+        default: ""
+      days:
+        description: "For read: how many days back"
+        default: "3"
+      dry_run:
+        description: "Dry run: count what it would do, change nothing"
+        type: boolean
+        default: false
+
+concurrency:
+  group: personal-inbox
+  cancel-in-progress: false
+
+jobs:
+  inbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - name: Read the inbox, or do the one thing asked
+        env:
+          ACTION: ${{ inputs.action || 'read' }}
+          KEYS: ${{ inputs.keys }}
+          LABEL: ${{ inputs.label }}
+          DAYS: ${{ inputs.days || '3' }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          PERSONAL_IMAP_PASS: ${{ secrets.PERSONAL_IMAP_PASS }}
+          SUPABASE_URL: "https://idsdwkubqnavkazlteis.supabase.co"
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python personal_inbox.py

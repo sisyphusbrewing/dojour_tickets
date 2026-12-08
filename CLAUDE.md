@@ -296,6 +296,16 @@ Dojour gotchas, learned the hard way:
   Done and Later on each; sales pitches sit folded at the bottom. Lease and
   press emails (kinds `owner`, `press`) are the owner's alone: the database
   never hands them to a manager login. Checks: `supabase/tests/events_inbox/`.
+- **Sam's personal Gmail is read the same way** (Sam, Dec 8 2026: "I need help
+  with that inbox as well"). `personal_inbox.py` (workflow "Personal inbox",
+  hourly) keeps one row per conversation in `personal_threads`: who wrote, the
+  first lines, still in the inbox or not, whose turn it is. Run by hand it
+  also archives, trashes (never a conversation Sam wrote in) or labels the
+  conversations Claude names. It never sends or writes an email. This is
+  Sam's own mail: both of its tables answer to the service key only (no
+  staff or manager login), and the address lives in
+  `personal_inbox_settings`, never in this repo. Checks:
+  `test_personal_inbox.py`.
 - **Reorder buttons** sit at the top of `supplies/` (Sam, Nov 17 2026: "it
   would be nice to have buttons to order stuff like that, Pretzels"). Each is
   the usual order email to one vendor (pretzels Von Hanson's, jerky Ye Olde
@@ -548,7 +558,8 @@ Workflows read secrets from GitHub Actions: `SHOPIFY_STORE`,
 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SMTP_HOST/PORT/USER/PASS`,
 `FROM_EMAIL`, `DOJOUR_STATE`, `BOOKING_IMAP_PASS` (an app password for the
 booking@ inbox, read by `booking_inbox.py`), `EVENTS_IMAP_PASS` (the same for
-events@, read by `events_inbox.py`), and (for schedule texts, once set
+events@, read by `events_inbox.py`), `PERSONAL_IMAP_PASS` (the same for Sam's
+personal Gmail, read by `personal_inbox.py`), and (for schedule texts, once set
 up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or commit their values.
 `service_account.json` and `state.json` are gitignored for that reason.
 
@@ -562,7 +573,7 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    in dry-run mode if it has one, open the page in Playwright on desktop and
    phone width, or query the data that should have changed. Say what you
    checked. "Should work" is not done.
-3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock`
+3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock`
    (`pip install requests icalendar recurring-ical-events` first).
    They also run on every pull request. Tests must not depend on today's date;
    build show dates relative to now. Never skip or delete a test to go green.
