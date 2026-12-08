@@ -1354,11 +1354,17 @@ def back_key():
 
 
 def god_mic_key():
-    """The announcer's mic in the office (channel 5). Green while it is live."""
+    """The announcer's mic in the office (channel 5). Push to talk (Sam, Dec 7 2026: "Need push
+    to talk god mic"): the mic is on only while the key is held down, and letting go switches
+    it off. Until then the key was tap on, tap off, and a forgotten second tap left the mic
+    live in the room. Pressing always means on and letting go always means off (never "flip
+    it"), so if a let-go is ever missed, one quick tap puts the mic off again. Green while
+    it is live."""
     god = CHANNEL(5)
-    return button("GOD MIC\\nIS LIVE\\ntap = off", bgcolor=0x1F7A35,
-                  press=[action(XAIR, "mute", mute="2", **god["mute_strip"])],
-                  feedbacks=[feedback(XAIR, "ch", {"bgcolor": GREY, "color": WHITE, "text": "GOD MIC\\ntap to talk"},
+    return button("GOD MIC\\nIS LIVE\\nlet go = off", bgcolor=0x1F7A35,
+                  press=[action(XAIR, "mute", mute="1", **god["mute_strip"])],    # 1 = on
+                  release=[action(XAIR, "mute", mute="0", **god["mute_strip"])],  # 0 = off
+                  feedbacks=[feedback(XAIR, "ch", {"bgcolor": GREY, "color": WHITE, "text": "GOD MIC\\nhold to talk"},
                                       state="1", **god["feedback_strip"])])
 
 
