@@ -140,6 +140,18 @@ def read_books(day, ask=ask):
     return businesses, rows
 
 
+def what_wave_offers(ask=None):
+    """The names of what Wave's API lets a key read, or None when Wave won't
+    say (on Dec 9 2026 it answered this question with a 400). A nice-to-know:
+    it must never stop the day's balances from being saved."""
+    try:
+        got = (ask or globals()["ask"])(OFFERS)
+        return {"query": sorted(f["name"] for f in got["q"]["fields"]),
+                "business": sorted(f["name"] for f in got["b"]["fields"])}
+    except (Exception, SystemExit):
+        return None
+
+
 def auth():
     return {"apikey": SERVICE_KEY, "Authorization": f"Bearer {SERVICE_KEY}"}
 
@@ -160,12 +172,10 @@ def main():
         sys.exit("No WAVE_API_TOKEN secret yet. Sam makes it in Wave (developer.waveapps.com > Manage Applications).")
     day = dt.datetime.now(CENTRAL).date()
     businesses, rows = read_books(day, ask)
-    offers = ask(OFFERS)
-    offers = {"query": sorted(f["name"] for f in offers["q"]["fields"]),
-              "business": sorted(f["name"] for f in offers["b"]["fields"])}
+    offers = what_wave_offers()
     with_balance = sum(1 for r in rows if r["balance"] is not None)
     print(f"Wave: {len(businesses)} business(es), {len(rows)} accounts, {with_balance} with a balance.")
-    if "transactions" in offers["business"]:
+    if offers and "transactions" in offers["business"]:
         print("Wave's API now offers transactions. Worth teaching this script to read them.")
     if dry:
         print("Dry run: nothing saved.")

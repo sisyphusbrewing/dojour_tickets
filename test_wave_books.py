@@ -72,6 +72,21 @@ class Reading(unittest.TestCase):
         self.assertIsNone(wb.account_row({"id": "b"}, node(1, None), TODAY)["balance"])
 
 
+class Offers(unittest.TestCase):
+    def test_wave_refusing_to_say_what_it_offers_does_not_stop_the_run(self):
+        def refuses(question, variables=None):
+            raise RuntimeError("400")
+
+        def exits(question, variables=None):
+            raise SystemExit("Wave answered with an error")
+        self.assertIsNone(wb.what_wave_offers(refuses))
+        self.assertIsNone(wb.what_wave_offers(exits))
+
+    def test_the_names_are_kept_when_wave_answers(self):
+        ask, _ = fake_wave([[node(1)]])
+        self.assertEqual(wb.what_wave_offers(ask), {"query": ["businesses"], "business": ["accounts"]})
+
+
 class PublicLog(unittest.TestCase):
     def test_a_run_prints_counts_only(self):
         ask, _ = fake_wave([[node(1, "98765.43")]])
