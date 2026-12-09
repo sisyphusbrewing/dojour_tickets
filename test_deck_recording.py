@@ -63,7 +63,7 @@ class StartingTheRecording(unittest.TestCase):
                 if name == "recording" and opts.get("action") in ("start", "toggle"):
                     starts += 1
                     self.assertIn(("set_scene", {"scene": deck.OBS_SHOW_SCENE}), actions[:i])
-        self.assertGreaterEqual(starts, 3)   # START SHOW (two of its three choices) and tap = record
+        self.assertGreaterEqual(starts, 4)   # START SHOW (two of its three choices), tap = record, START RECORDING
 
     def test_the_scene_is_only_changed_when_a_recording_starts(self):
         # Stopping, the other looks and every other key leave OBS's scene alone.
@@ -73,9 +73,78 @@ class StartingTheRecording(unittest.TestCase):
                 self.assertIn("recording", names)
 
     def test_the_other_looks_only_stop_the_recording(self):
-        for col in (0, 1, 3):   # DAYTIME, PRE-SHOW, ALL OFF
-            for step in presses(control(deck.PAGE_HOME, 0, col)):
-                self.assertEqual(obs(step), [("recording", {"action": "stop"})])
+        for col in (0, 1):   # DAYTIME, PRE-SHOW
+            normal, recording_started_by_hand = presses(control(deck.PAGE_HOME, 0, col))
+            self.assertEqual(obs(normal), [("recording", {"action": "stop"})])
+        (all_off,) = presses(control(deck.PAGE_HOME, 0, 3))
+        self.assertEqual(obs(all_off), [("recording", {"action": "stop"})])
+
+
+def variables_set(step):
+    return {o["name"]: o["value"] for conn, name, o in step if name == "custom_variable_set_value"}
+
+
+def pages_opened(step):
+    return [o["page"] for conn, name, o in step if name == "set_page"]
+
+
+class StartRecordingKey(unittest.TestCase):
+    """START RECORDING on HOME (Sam, Dec 9 2026): for a show that doesn't use our lights, so
+    nobody presses START SHOW. It records and changes nothing else."""
+
+    def key(self):
+        return control(deck.PAGE_HOME, 1, 1)
+
+    def test_it_starts_the_recording_on_the_scene_with_sound_and_touches_nothing_else(self):
+        start, already_recording = presses(self.key())
+        self.assertEqual(obs(start), [("set_scene", {"scene": deck.OBS_SHOW_SCENE}),
+                                      ("recording", {"action": "start"})])
+        self.assertEqual(variables_set(start), {"rec_hand": "1"})
+        # Only OBS, the two camera aims and its own note: no mixer, no lights, no music, no page.
+        for conn, name, opts in start:
+            if conn == deck.HTTP:
+                self.assertTrue(opts["url"].endswith("/ptz/preset"), opts["url"])
+            else:
+                self.assertIn(conn, (deck.OBS, deck.INTERNAL))
+        self.assertEqual(pages_opened(start), [])
+
+    def test_a_tap_while_recording_asks_first_and_stops_nothing(self):
+        start, already_recording = presses(self.key())
+        self.assertEqual(obs(already_recording), [])
+        self.assertEqual(pages_opened(already_recording), [deck.PAGE_REC_STOP])
+        self.assertIn("obs:recording", self.key()["options"]["stepExpression"])
+
+    def test_the_question_page_no_is_under_the_finger_and_yes_only_stops(self):
+        (no,) = presses(control(deck.PAGE_REC_STOP, 1, 1))   # same spot as the key itself
+        self.assertEqual(obs(no), [])
+        self.assertEqual(pages_opened(no), [deck.PAGE_HOME])
+        (yes,) = presses(control(deck.PAGE_REC_STOP, 0, 3))
+        self.assertEqual(obs(yes), [("recording", {"action": "stop"})])
+        self.assertEqual(variables_set(yes), {"rec_hand": "0"})
+        self.assertEqual(pages_opened(yes), [deck.PAGE_HOME])
+        self.assertEqual([c for c, n, o in yes if c not in (deck.OBS, deck.INTERNAL)], [])
+
+    def test_daytime_and_pre_show_leave_a_hand_started_recording_running(self):
+        for col in (0, 1):
+            key = control(deck.PAGE_HOME, 0, col)
+            normal, by_hand = presses(key)
+            self.assertIn("rec_hand", key["options"]["stepExpression"])
+            self.assertEqual(obs(by_hand), [])
+            # Apart from the recording, the look does exactly what it always does.
+            self.assertEqual([a for a in normal if a[0] != deck.OBS], by_hand)
+
+    def test_every_action_on_the_look_keys_has_its_own_id(self):
+        for col in (0, 1):
+            ids = [a["id"] for step in control(deck.PAGE_HOME, 0, col)["steps"].values()
+                   for a in step["action_sets"]["down"]]
+            self.assertEqual(len(ids), len(set(ids)))
+
+    def test_start_show_and_all_off_forget_the_hand_start(self):
+        normal, _, music_out = presses(control(deck.PAGE_HOME, 0, 2))
+        for step in (normal, music_out):
+            self.assertEqual(variables_set(step).get("rec_hand"), "0")
+        (all_off,) = presses(control(deck.PAGE_HOME, 0, 3))
+        self.assertEqual(variables_set(all_off).get("rec_hand"), "0")
 
 
 class AimingTheCameras(unittest.TestCase):
