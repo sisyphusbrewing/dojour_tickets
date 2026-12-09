@@ -111,6 +111,46 @@ class ClassifyTest(unittest.TestCase):
             self.assertNotIn(column, row)
 
 
+class WroteAgainTest(unittest.TestCase):
+    """A closed conversation comes back when the person writes again."""
+    GUEST = "Robin Guest <robin@example.com>"
+
+    def test_a_booked_guest_who_mentions_the_lease_is_still_a_private_event(self):
+        t = thread(
+            msg(self.GUEST, "Event inquiry", "We'd like to rent the room for a party of 60 guests.", hours_ago=400),
+            msg("Sisyphus <%s>" % EVENTS, "Re: Event inquiry", "You're booked.", to=("robin@example.com",), hours_ago=390),
+            msg(self.GUEST, "Re: Event inquiry", "Glad the lease got sorted! Can our caterer come see the room?", hours_ago=2))
+        row = classify(t)
+        self.assertEqual(row["kind"], "private")
+        self.assertEqual(row["waiting_on"], "us")
+        self.assertTrue(events_inbox.wrote_again(t, row))
+
+    def test_a_stranger_writing_about_the_lease_is_still_sams(self):
+        row = classify(thread(msg("Pat Broker <pat@example.com>", "Space", "I have a building for your new location, great for a wedding venue.")))
+        self.assertEqual(row["kind"], "owner")
+
+    def test_our_own_last_word_or_a_thank_you_does_not_reopen(self):
+        ours = thread(
+            msg(self.GUEST, "Party", "Can we rent the room?", hours_ago=30),
+            msg("Sisyphus <%s>" % EVENTS, "Fwd: Party", "fyi", to=("booking@sisyphusbrewing.com",), hours_ago=2))
+        self.assertFalse(events_inbox.wrote_again(ours, classify(ours)))
+        thanks = thread(
+            msg(self.GUEST, "Party", "Can we rent the room?", hours_ago=30),
+            msg("Sisyphus <%s>" % EVENTS, "Re: Party", "Yes.", to=("robin@example.com",), hours_ago=20),
+            msg(self.GUEST, "Re: Party", "Thank you so much!", hours_ago=2))
+        self.assertFalse(events_inbox.wrote_again(thanks, classify(thanks)))
+
+    def test_reopen_only_clears_a_call_made_before_their_new_message(self):
+        row = {"key": "gm:1", "last_at": "2026-12-07T20:31:06+00:00"}
+        answer = mock.Mock(); answer.json.return_value = [{"key": "gm:1"}]
+        with mock.patch.object(events_inbox.requests, "patch", return_value=answer) as patch:
+            self.assertEqual(events_inbox.reopen([row]), 1)
+        asked = patch.call_args.kwargs["params"]
+        self.assertEqual(asked["key"], "eq.gm:1")
+        self.assertEqual(asked["status"], "not.is.null")
+        self.assertEqual(asked["status_at"], "lt.2026-12-07T20:31:06+00:00")
+
+
 class FirstReadTuningTest(unittest.TestCase):
     """Shapes seen in the first read of events@ (Nov 18 2026), made up again."""
 
@@ -183,6 +223,7 @@ class PublicLogTest(unittest.TestCase):
              mock.patch.object(events_inbox, "DRY_RUN", env.get("dry", False)), \
              mock.patch.object(events_inbox.mail, "read_mailbox", lambda *a: threads), \
              mock.patch.object(events_inbox, "save", saved.extend), \
+             mock.patch.object(events_inbox, "reopen", lambda rows: 0), \
              mock.patch.dict(events_inbox.os.environ, {"GITHUB_ACTIONS": "true"}), \
              redirect_stdout(out):
             events_inbox.main()

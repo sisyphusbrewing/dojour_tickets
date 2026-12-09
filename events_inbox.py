@@ -163,7 +163,12 @@ def classify(thread):
     cold = not answered and not FREE_MAIL.search(who["email"]) and not mail.agency_of(who["email"])
     if mail.agency_of(who["email"]):
         kind = "comic"                    # an agent is booking business, even when the lease comes up
-    elif OWNER_WORDS.search(first_words):
+    elif OWNER_WORDS.search(first_words) and not (answered and PRIVATE_WORDS.search(first_words)):
+        # A guest we are already talking to about their party is a private
+        # event, even when the lease or the move comes up along the way. On
+        # Dec 7 2026 a booked couple asked to bring their caterer by, and the
+        # ask sat hidden with Sam's building leads because an older message
+        # in the same conversation had mentioned the lease.
         kind = "owner"
     elif PRESS_WORDS.search(first_words):
         kind = "press"
@@ -213,6 +218,35 @@ def classify(thread):
     }
 
 
+def wrote_again(thread, row):
+    """True when the last message in the conversation is from someone outside
+    Sisyphus and still needs an answer. Those are the ones that must come back
+    onto the list even after somebody marked the conversation done."""
+    messages = sorted((m for m in thread.get("messages") or [] if m.get("date")), key=lambda m: m["date"])
+    return bool(messages) and not mail.is_ours(messages[-1].get("from_email")) and row["waiting_on"] == "us"
+
+
+def reopen(rows):
+    """Put a conversation back on the list when the person wrote again after
+    it was marked done or set aside (Sam, Dec 9 2026: "how did you miss
+    that?" A guest's new question had landed on a conversation closed two
+    weeks earlier, and every list hid it). Only a call made before their new
+    message is cleared, so marking it done again afterwards sticks. Junk the
+    trash job closed has no time on its call and is left closed."""
+    headers = {"apikey": SERVICE_KEY, "Authorization": f"Bearer {SERVICE_KEY}", "Content-Type": "application/json",
+               "Prefer": "return=representation"}
+    count = 0
+    for row in rows:
+        r = requests.patch(f"{SUPABASE_URL}/rest/v1/events_threads",
+                           params={"key": f"eq.{row['key']}", "status": "not.is.null",
+                                   "status_at": f"lt.{row['last_at']}", "select": "key"},
+                           headers=headers, data=json.dumps({"status": None, "status_by": None, "status_at": None}),
+                           timeout=30)
+        r.raise_for_status()
+        count += len(r.json())
+    return count
+
+
 def save(rows):
     """Add or refresh the rows. Only the columns we send are touched, so a
     call someone made on a conversation (done / later) is never overwritten."""
@@ -231,7 +265,7 @@ def main():
     if not SERVICE_KEY and not DRY_RUN:
         sys.exit("SUPABASE_SERVICE_ROLE_KEY is required")
     threads = mail.read_mailbox(DAYS, IMAP_USER, IMAP_PASS)
-    rows, unreadable = [], 0
+    rows, again, unreadable = [], [], 0
     for t in threads:
         try:
             row = classify(t)
@@ -240,6 +274,8 @@ def main():
             continue
         if row:
             rows.append(row)
+            if row["kind"] != "pitch" and wrote_again(t, row):
+                again.append(row)
     counts = {}
     for row in rows:
         counts[row["kind"]] = counts.get(row["kind"], 0) + 1
@@ -254,7 +290,8 @@ def main():
         return
     if rows:
         save(rows)
-    print("Saved.")
+    back = reopen(again) if again else 0
+    print("Saved." + (f" {back} closed conversations put back on the list: they wrote again." if back else ""))
 
 
 if __name__ == "__main__":
