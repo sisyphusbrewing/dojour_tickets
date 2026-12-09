@@ -1,0 +1,43 @@
+name: Wave books
+
+# Reads the club's books from Wave once a day and never changes them. See
+# wave_books.py. (Sam, Dec 9 2026: "I'm in Wave and I can make an app with an
+# api")
+#
+# This repo's logs are public: the script prints counts only, never an
+# account name or an amount. The numbers go to tables only the service key
+# can read.
+
+on:
+  schedule:
+    # Every day at 3:37 AM Central in winter (09:37 UTC; 4:37 AM by the clock
+    # in summer), after the night's sales are in
+    - cron: '37 9 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: count what it would save, save nothing"
+        type: boolean
+        default: false
+
+concurrency:
+  group: wave-books
+  cancel-in-progress: false
+
+jobs:
+  books:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - name: Read the books from Wave
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          WAVE_API_TOKEN: ${{ secrets.WAVE_API_TOKEN }}
+          SUPABASE_URL: "https://idsdwkubqnavkazlteis.supabase.co"
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python wave_books.py
