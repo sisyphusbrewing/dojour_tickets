@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- Peyton Ruddy, Thursday Dec 10 2026, 7 PM: the Meta ad image for the extra
+     Thursday-only push (Sam, Dec 9 2026: "maybe Thursday could use another $20",
+     and "Can we use Impeccable to design an ad for Thursday's show?").
+     1080 x 1350 (4:5). Everything that matters sits in the middle 1080 square,
+     so Meta's square crop keeps his face, his name, the day and the time.
+     Turn it into a picture with: node ads/peyton-ruddy-thursday/render.js <out.jpg> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Peyton Ruddy, Thursday Dec 10</title>
+<style>
+  @font-face { font-family: "Josefin Sans"; font-weight: 700; src: url("../../posters/fonts/JosefinSans-Bold.ttf"); }
+  @font-face { font-family: "Josefin Sans"; font-weight: 600; src: url("../../posters/fonts/JosefinSans-SemiBold.ttf"); }
+  :root { --blue: #4A6C86; --charcoal: #393636; --ink: #2a2828; --white: #fff; --pale: #c9d8e5; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1080px; height: 1350px; }
+  body { position: relative; overflow: hidden; background: var(--ink); color: var(--white);
+         font-family: "Josefin Sans", sans-serif; font-weight: 700; text-transform: uppercase; }
+
+  /* His press photo, head and shoulders, behind everything */
+  .photo { position: absolute; inset: 0 0 auto 0; height: 800px;
+           background: url("source-press-photo.jpg") center -92px / 1080px auto no-repeat; }
+  .photo::after { content: ""; position: absolute; inset: auto 0 0 0; height: 260px;
+                  background: linear-gradient(to bottom, rgba(42,40,40,0), rgba(42,40,40,.85)); }
+
+  /* The tilted blue band from the logo, with his name riding the slant */
+  .band { position: absolute; left: -40px; right: -40px; top: 648px; height: 212px;
+          background: var(--blue); transform: rotate(-2.2deg);
+          display: flex; flex-direction: column; align-items: center; justify-content: center;
+          box-shadow: 0 14px 30px rgba(0,0,0,.35); }
+  .name { font-size: 102px; letter-spacing: .09em; line-height: 1; padding-top: 14px; margin-right: -.09em; }
+  .credit { font-weight: 600; font-size: 31px; letter-spacing: .2em; color: var(--pale); margin-top: 10px; margin-right: -.2em; }
+
+  /* The one thing this ad says: Thursday */
+  .day { position: absolute; left: 0; right: 0; top: 902px; text-align: center;
+         font-size: 178px; letter-spacing: .03em; line-height: 1; }
+  .when { position: absolute; left: 0; right: 0; top: 1085px; text-align: center;
+          font-size: 56px; letter-spacing: .1em; line-height: 1; white-space: nowrap; }
+  .when i { font-style: normal; color: var(--blue); padding: 0 .28em; filter: brightness(1.5); }
+
+  .foot { position: absolute; left: 64px; right: 56px; bottom: 44px; display: flex;
+          align-items: flex-end; justify-content: space-between; }
+  .foot p { font-size: 32px; letter-spacing: .14em; line-height: 1.5; }
+  .foot p span { display: block; font-weight: 600; font-size: 28px; letter-spacing: .1em; color: var(--pale); }
+  .foot img { width: 118px; display: block; margin-bottom: -26px; }
+</style>
+</head>
+<body>
+  <div class="photo"></div>
+  <div class="band">
+    <div class="name">Peyton Ruddy</div>
+    <div class="credit">As seen on Kill Tony</div>
+  </div>
+  <div class="day">Thursday</div>
+  <div class="when">Dec 10<i>·</i>7 PM<i>·</i>Tickets $29</div>
+  <div class="foot">
+    <p>Sisyphus Comedy Club<span>712 Ontario Ave W · Minneapolis</span></p>
+    <img src="../../posters/assets/sisyphus-badge-dark-bg.png" alt="Sisyphus">
+  </div>
+</body>
+</html>
