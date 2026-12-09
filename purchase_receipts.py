@@ -47,7 +47,9 @@ STORES = {
 }
 
 ORDER_ID = re.compile(r"\b\d{3}-\d{7}-\d{7}\b")
-TOTAL = re.compile(r"(?i)\b(?:grand total|order total|total)\b[^$\d]{0,40}\$\s*([\d,]+\.\d{2})")
+# Amazon writes "Grand Total:" and then "27.66 USD" on the next line; older
+# emails and other stores write "$27.66".
+TOTAL = re.compile(r"(?i)\b(?:grand total|order total)\b[^$\d]{0,40}\$?\s*([\d,]+\.\d{2})")
 
 
 def tidy(text):

@@ -18,9 +18,8 @@ Bar towels, 24 pack
 Quantity: 2
 19.99 USD
 
-Item Subtotal: $39.98
 Grand Total:
-$43.07
+43.07 USD
 """
 
 
@@ -47,6 +46,12 @@ class Row(unittest.TestCase):
 
     def test_a_long_email_is_cut(self):
         self.assertLessEqual(len(self.row("word " * 5000)["body"]), pr.BODY_MAX)
+
+    def test_a_dollar_sign_total_is_read_too(self):
+        self.assertEqual(self.row("Item Subtotal: $39.98\nGrand Total: $43.07")["total"], 43.07)
+
+    def test_an_item_price_is_not_taken_for_the_total(self):
+        self.assertIsNone(self.row("Bar towels\nQuantity: 2\n19.99 USD")["total"])
 
     def test_thousands_are_read_as_one_number(self):
         self.assertEqual(self.row("Order Total: $1,204.50")["total"], 1204.50)
