@@ -1,0 +1,116 @@
+/* The staff home page, redesigned (preview: staff/next.html. Sam, Dec 9 2026:
+   "Can we use Impeccable to redesign the staff homepage?").
+
+   Sits on top of staff.css, look.css and hub.css and only applies to a page
+   whose <body> has class "next". Same colors, same fonts, same plain look
+   (Sam, Nov 15 2026: "simple and easy for people to read and use"). What it
+   changes:
+     - Tonight and "your shift" are one block: what's on, when you work, and
+       the clock, without scrolling.
+     - "Tonight" wears the logo's tilted band. It is the only tilt on the page.
+     - Small gray text is lighter, so it can be read on a phone in a dark bar.
+     - Tools have drawn icons in one line weight in place of emoji, and on a
+       computer each one says what it is for.
+     - Coming up reads like a timetable: the day on the left, the show and
+       its ticket counts on the right. */
+.next {
+  --quiet: #b9b6b7;          /* small print: readable on the charcoal boxes (the old gray was too faint there) */
+  --on-blue: #e3edf5;        /* small print on the blue block, tinted from the blue */
+  --gold: #f0d9a8;
+  font-variant-numeric: tabular-nums;     /* ticket counts and times line up */
+  caret-color: var(--slate-light);
+}
+.next ::selection { background: var(--slate); color: #fff; }
+.next :focus-visible { outline: 3px solid var(--slate-light); outline-offset: 2px; }
+.next .quiet, .next .band-note, .next .hub .foot, .next .hello p, .next .note .when, .next .note .seen { color: var(--quiet); }
+.next .input::placeholder { color: #a5a1a2; }
+.next h1, .next h2, .next h3, .next .night-t { text-wrap: balance; }
+
+/* ---------- Hello ---------- */
+.next .hello { margin: 20px 0 14px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; }
+.next .hello h1 { font-size: 28px; }
+.next .hello p { margin: 0; font-size: 16px; }
+@media (min-width: 900px) { .next .hello h1 { font-size: 34px; } }
+
+/* ---------- The lead block: tonight, then your shift and the clock ---------- */
+.next #leadSection { order: 2; border-radius: 20px; overflow: hidden; background: var(--card); }
+.next .tonight { border-radius: 0; padding: 20px 18px 20px; }
+.next .tonight.dark { background: var(--card); padding-bottom: 18px; }
+/* "Tonight" in the logo's tilted band: white on the blue block, blue on a dark one. */
+.next .tn-lbl { display: inline-block; margin: 0 0 4px -4px; padding: 7px 12px 4px; background: #fff; color: #2f4a61; transform: rotate(-2deg);
+                font-family: var(--head); font-size: 15px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; line-height: 1; }
+.next .tonight.dark .tn-lbl { background: var(--slate); color: #fff; }
+.next .tonight .night-t { font-size: 27px; line-height: 1.1; margin-top: 10px; }
+.next .tonight .night-t + .times { margin-top: 14px; }
+.next .tonight .times { gap: 10px; }
+.next .tonight .time { grid-template-columns: 76px minmax(0, 1fr) auto; font-size: 18px; }
+.next .tonight .time b { font-weight: 700; }
+.next .tonight .time span, .next .tonight .time em { min-width: 66px; }
+.next .tonight .bar { height: 10px; border-radius: 5px; background: rgba(0,0,0,.3); }
+.next .tonight .bar i { border-radius: 5px; }
+.next .tn-next { color: var(--muted); margin-top: 8px; }
+.next .tonight .btn { min-height: 54px; margin-top: 20px; border-radius: 14px; }
+
+/* The ticket bars draw themselves once when the page opens. */
+.next .bar i { transform-origin: left center; animation: next-fill .8s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes next-fill { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .next .bar i { animation: none; } }
+
+/* Your shift, shifts up for grabs, the clock: rows under tonight, same block. */
+.next #shiftSection .go { padding: 15px 18px; min-height: 58px; border-top: 1px solid var(--line); }
+.next .tonight:not(.dark) + #shiftSection .go:first-child { border-top: 0; }
+.next .go p { margin: 0; min-width: 0; font-size: 17px; line-height: 1.3; color: var(--muted); }
+.next .go p b { display: inline; font-size: inherit; color: var(--white); }
+.next .go p b::after { content: "\00a0"; }
+.next .go.gold p b { color: var(--gold); }
+.next .go:hover, .next .go:focus-visible { background: #403c3c; }
+.next .chev { width: 10px; height: 10px; border-right: 2px solid var(--quiet); border-top: 2px solid var(--quiet); transform: rotate(45deg); margin-right: 4px; }
+/* The one bright button in the block. Gold while you are on the clock. */
+.next .pill { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 42px; padding: 0 18px; border-radius: 999px; background: var(--slate);
+              color: #fff; font-weight: 700; white-space: nowrap; }
+.next .go.gold .pill { background: var(--gold); color: #2b2929; }
+.next #clockRow.gold p { color: var(--gold); }
+
+/* ---------- Headings ---------- */
+.next .band-row { margin: 36px 0 12px; }
+.next .band { font-size: 23px; }
+
+/* ---------- Tools ---------- */
+.next .grp { font-family: var(--body); font-size: 16px; font-weight: 700; color: var(--quiet); margin: 22px 0 8px; }
+.next .tiles { gap: 8px; }
+.next .tile { min-height: 60px; padding: 10px 12px; gap: 11px; border-radius: 14px; }
+.next .tile .ico { flex: 0 0 24px; color: var(--slate-light); }
+.next .tile b { display: block; font-weight: 700; }
+.next .tile small { display: none; }
+.next .tile:hover, .next .tile:focus-visible { background: #454141; outline-offset: 0; }
+.next .tile:hover .ico { color: #fff; }
+/* On a computer there is room to say what each tool is for. */
+@media (min-width: 900px) {
+  .next .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .next .tile { align-items: flex-start; padding: 14px 16px; min-height: 84px; }
+  .next .tile .ico { margin-top: 1px; }
+  .next .tile small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 3px;
+                      font-size: 15px; font-weight: 400; line-height: 1.35; color: var(--quiet); }
+}
+
+/* ---------- What's new ---------- */
+.next .news { border-radius: 18px; }
+.next .note p { color: var(--muted); }
+
+/* ---------- Coming up: the day on the left, the show on the right ---------- */
+.next .up-list { border-radius: 18px; }
+.next .up-list .night { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 14px; align-items: start; padding: 15px 16px; }
+.next .night-d { color: var(--quiet); font-size: 14px; font-weight: 600; line-height: 1.25; white-space: nowrap; }
+.next .night-d b { display: block; color: var(--white); font-size: 17px; font-weight: 700; }
+.next .up-list .night-t { margin: 0; font-size: 17px; }
+.next .up-list .time { grid-template-columns: 70px minmax(0, 1fr) 40px; }
+.next .up-list .time b { color: var(--muted); }
+.next .up-list .time em { color: var(--quiet); font-weight: 600; }
+.next #upMore { margin-top: 10px; min-height: 44px; }
+
+.next .hub .foot { font-size: 15px; line-height: 1.5; max-width: 60ch; margin-left: auto; margin-right: auto; text-wrap: pretty; }
+
+/* On a computer the short column (What's new, Coming up) stays in view while the tools scroll. */
+@media (min-width: 900px) { .next .col-r { position: sticky; top: 76px; } }
+.next .tonight:not(.dark) .quiet { color: var(--on-blue); }
+.next .help { color: var(--quiet); }
