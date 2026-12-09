@@ -315,6 +315,13 @@ Dojour gotchas, learned the hard way:
   numbers are the difference between two days' rows. It only reads: `ask()`
   refuses anything but a query. Both tables answer to the service key only,
   and the script prints counts only. Checks: `test_wave_books.py`.
+- **Store receipts are kept for the books** (Sam, Dec 9 2026: "amazon
+  sometimes is personal and some are business - you can reference my e-mail
+  for receipts"). `purchase_receipts.py` (workflow "Purchase receipts", daily)
+  saves Amazon order emails from Sam's personal Gmail, read-only, into
+  `purchase_receipts` (service key only), so a card charge in Wave can be
+  matched to what was bought. A new store is one line in `STORES`. Counts
+  only in the log. Checks: `test_purchase_receipts.py`.
 - **Reorder buttons** sit at the top of `supplies/` (Sam, Nov 17 2026: "it
   would be nice to have buttons to order stuff like that, Pretzels"). Each is
   the usual order email to one vendor (pretzels Von Hanson's, jerky Ye Olde
@@ -583,7 +590,7 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    in dry-run mode if it has one, open the page in Playwright on desktop and
    phone width, or query the data that should have changed. Say what you
    checked. "Should work" is not done.
-3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock test_wave_books`
+3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock test_wave_books test_purchase_receipts`
    (`pip install requests icalendar recurring-ical-events` first).
    They also run on every pull request. Tests must not depend on today's date;
    build show dates relative to now. Never skip or delete a test to go green.
