@@ -11,3 +11,6 @@ station/include/secrets.h
 station/.pio/
 dial/include/secrets.h
 dial/.pio/
+
+# Impeccable design skill: per-person settings stay off the repo.
+.impeccable/config.local.json
