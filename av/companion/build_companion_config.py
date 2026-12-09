@@ -20,8 +20,9 @@ nine pages behind one NEXT PAGE key hard to use):
     Turn = more or less. Push = that thing on or off (mic, play/pause, lights, clock
     start/stop). Tap the touch screen above a knob = that thing's extra choices, with BACK
     always top-left.
-  * No RECORD key and nothing to hold down. Recording follows the SHOW look: START SHOW
-    starts it, every other look stops it. (On Nov 12 the old "tap to start, hold 3 s to
+  * Nothing to hold down. Recording follows the SHOW look: START SHOW starts it, every
+    other look stops it. HOME also has START RECORDING for a show that doesn't use our
+    lights (Sam, Dec 9 2026): it starts the recording and changes nothing else. (On Nov 12 the old "tap to start, hold 3 s to
     stop" key got five taps that did nothing, so it looked broken, and a tap after the stop
     started a second file.) Starting it also puts OBS on the scene that has the room's
     sound (Nov 20 2026), so a show can't record silent because OBS was left on another scene.
@@ -577,6 +578,7 @@ CUSTOM_VARIABLES = {
     "timer_wrap": ("Comic clock: 1 while WRAP IT UP is on", 0),
     "green_look": ("Green room scene pressed last (warm, bright, sisyphus, ... off)", "off"),
     "room_look": ("Which room look was pressed last: day, pre, show or off", "day"),
+    "rec_hand": ("1 while a recording started with the START RECORDING key is running", 0),
     "house_tables": ("House lights Tables level %, written by the house-lights service", 0),
     "house_bar": ("House lights Bar level %, written by the house-lights service", 0),
     "stage_look": ("Stage lights look, written by the stage-lights service (wash, show, warm, blue, ... off)", 0),
@@ -1151,6 +1153,34 @@ def record(on):
                for url in (CAMERA_URL, CROWD_CAMERA_URL) if url])
 
 
+# START RECORDING on HOME (Sam, Dec 9 2026: "Add a separate start recording button" ...
+# "Sometimes shows won't use our normal lighting"). START SHOW is the key that starts the
+# recording, and it also takes the room to our show lights and fades the music, so a show
+# with its own lighting was skipping it and going unrecorded. This key starts the recording
+# and nothing else: no lights, no music, no mic. While it records the key is red with the
+# running time, and a tap asks "STOP THE RECORDING?" first, so a stray press can't cut a show
+# short. rec_hand remembers the recording was started this way: DAYTIME and PRE-SHOW then
+# leave it running (someone setting the lights by hand mid-show must not stop it). ALL OFF
+# still stops it, so a recording nobody stopped ends when the room is closed.
+REC_BY_HAND = "$(custom:rec_hand) == 1"
+OBS_RECORDING = "$(obs:recording) == 'Recording'"
+
+
+def without_record_stop(actions):
+    """The same actions, minus stopping the recording (fresh copies: every action needs its own id)."""
+    return [dict(a, id=_next_id("a")) for a in actions
+            if not (a["connectionId"] == OBS and a["definitionId"] == "recording")]
+
+
+def start_recording_key():
+    return button("START\\nRECORDING", bgcolor=GREY,
+                  steps=[record(True) + [set_number("rec_hand", 1)], [go(PAGE_REC_STOP)]],
+                  step_expression=f"{OBS_RECORDING} ? 2 : 1",
+                  feedbacks=[feedback(OBS, "recording",
+                                      {"bgcolor": RED, "color": WHITE,
+                                       "text": "REC\\n$(obs:recording_timecode)\\ntap = stop"})])
+
+
 # The barrel room and the check-in table (Sam, Dec 3 2026: "I added govee lights to the
 # barrel room, my office and the check in table"). Same Govee cloud API and key. They have
 # no keys of their own: DAYTIME and PRE-SHOW on HOME set them and ALL OFF turns them off.
@@ -1204,13 +1234,13 @@ def look_show():
     return ([a for bulb in HALL_BULBS for a in hall_look(HALL_PRESHOW, bulb)]
             + closet("show") + sink("show") + house_both(0) + [stage(STAGE_SHOW)]
             + [action(XAIR, "mute", mute="1", type="/ch/", num=1)]
-            + record(True) + [set_var("room_look", "show")])
+            + record(True) + [set_number("rec_hand", 0), set_var("room_look", "show")])
 
 
 def look_off():
     return ([govee(bulb, "on_off", "powerSwitch", 0) for bulb in HALL_BULBS]
             + taproom(False) + green_room("off") + side_rooms("off") + closet("off") + sink("off") + plugs(False) + plugs(False, DAY_PLUGS) + [house("off")] + candles_set(False)
-            + [stage("off")] + record(False) + clock_stop() + [set_var("room_look", "off")])
+            + [stage("off")] + record(False) + clock_stop() + [set_number("rec_hand", 0), set_var("room_look", "off")])
 
 
 def look_is(look):
@@ -1301,6 +1331,7 @@ def music_fade_key():
 # --------------------------------------------------------------------------
 PAGE_HOME, PAGE_SHOW, PAGE_END, PAGE_MIC, PAGE_MUSIC, PAGE_LIGHTS, PAGE_CLOCK, PAGE_BAR, PAGE_GREEN = 1, 2, 3, 4, 5, 6, 7, 8, 9
 PAGE_FRONT, PAGE_FRONT_CLOSE = 10, 11  # the front bar's own small deck
+PAGE_REC_STOP = 12  # "STOP THE RECORDING?" for the START RECORDING key
 MIC = CHANNEL(1)  # the stage mic. Mics 2-4 are on the MIC page, each on its own knob.
 
 
@@ -1362,9 +1393,12 @@ def god_mic_key():
                                       state="1", **god["feedback_strip"])])
 
 
-def look_key(text, look, actions, lit, extra=()):
-    """A room-look key: grey until it is the look that is on, then its own colour."""
-    return button(text, bgcolor=GREY, press=actions,
+def look_key(text, look, actions, lit, extra=(), keeps_hand_recording=False):
+    """A room-look key: grey until it is the look that is on, then its own colour. With
+    keeps_hand_recording, the look leaves a recording started with START RECORDING running."""
+    press = (dict(steps=[actions, without_record_stop(actions)], step_expression=f"{REC_BY_HAND} ? 2 : 1")
+             if keeps_hand_recording else dict(press=actions))
+    return button(text, bgcolor=GREY, **press,
                   feedbacks=[when(look_is(look), bgcolor=lit, color=WHITE, text=f"{text}\\non now"), *extra])
 
 
@@ -1373,11 +1407,11 @@ def home_page():
         "name": "HOME",
         "controls": {
             # the night, left to right
-            (0, 0): look_key("DAYTIME", "day", look_daytime() + side_rooms("day"), 0xB08A2E),
+            (0, 0): look_key("DAYTIME", "day", look_daytime() + side_rooms("day"), 0xB08A2E, keeps_hand_recording=True),
             # DAYTIME and PRE-SHOW also set the barrel room and the check-in table.
             # PRE-SHOW also warms up the green room. Only this key does: END SHOW brings the
             # pre-show look back too, and that must not change the scene the comics picked.
-            (0, 1): look_key("PRE-SHOW", "pre", look_preshow() + green_room("warm") + side_rooms("pre"), 0x8A6400),
+            (0, 1): look_key("PRE-SHOW", "pre", look_preshow() + green_room("warm") + side_rooms("pre"), 0x8A6400, keeps_hand_recording=True),
             # If the show look is already on (the deck restarted mid-show), a tap only opens
             # the SHOW screen; it does not run the look again. The music fades out with the
             # lights, unless it was already faded out by hand (third choice).
@@ -1389,7 +1423,9 @@ def home_page():
                            feedbacks=[when(look_is("show"), bgcolor=RED, color=WHITE)]),
             (0, 3): look_key("ALL OFF", "off", look_off(), 0x555555, extra=battery_readout("ALL OFF", ("off", 0x555555))),
             (1, 0): god_mic_key(),
-            (1, 1): button("NEXT\\nSONG", bgcolor=GREY, press=[media_key(MEDIA_NEXT)]),
+            # START RECORDING took NEXT SONG's spot (Sam, Dec 9 2026). NEXT SONG is still one
+            # tap away: tap MUSIC above its knob, or FRONT BAR.
+            (1, 1): start_recording_key(),
             # PRINT MENUS and REFRESH TV MENU came off the deck (Sam, Nov 19 2026: "we don't need the
             # print and refresh on the main page"); both now sit on the BAR page, and CANDLES
             # took the print spot.
@@ -1441,6 +1477,21 @@ def end_show_page():
                                   look_preshow() + clock_stop() + music_bring_back()
                                   + [set_var("mic", LINEUP_OFF), walkon("stop"), set_number("walkon_playing", 0), go(PAGE_HOME)]],
                            step_expression=f"{MUSIC_OUT} ? 2 : 1"),
+            **main_controls(),
+        },
+    }
+
+
+def stop_recording_page():
+    """"Are you sure?" for a recording started with START RECORDING. NO sits where that key
+    is, so a double tap on it cancels itself. YES stops the recording and nothing else."""
+    return {
+        "name": "STOP RECORDING?",
+        "controls": {
+            (0, 0): button("STOP THE\\nRECORDING?", bgcolor=BLACK),
+            (1, 1): button("NO\\nKEEP\\nRECORDING", bgcolor=BACK_GREY, press=[go(PAGE_HOME)]),
+            (0, 3): button("YES\\nSTOP\\nRECORDING", bgcolor=RED,
+                           press=record(False) + [set_number("rec_hand", 0), go(PAGE_HOME)]),
             **main_controls(),
         },
     }
@@ -1638,6 +1689,7 @@ PAGES = {
     PAGE_GREEN: green_room_page(),
     PAGE_FRONT: front_bar_page(),
     PAGE_FRONT_CLOSE: front_close_page(),
+    PAGE_REC_STOP: stop_recording_page(),
 }
 
 
