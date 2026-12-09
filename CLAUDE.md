@@ -607,6 +607,38 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    unless Sam asked for it. Scheduled emails go to booking@ or to the person
    they're about.
 
+## Design work: use Impeccable
+
+Sam, Dec 9 2026: "I would like to use impecable.style in this project".
+Impeccable (impeccable.style, by Paul Bakaus, Apache 2.0) is a design skill
+for Claude, kept in this repo at `.claude/skills/impeccable/` (version 4.13.1)
+so every thread has it.
+
+- **Use it for anything people look at:** a staff page, a guest or comic page,
+  a copy of the Shopify theme, a poster, an ad, a sign. Call it as
+  `/impeccable` (for example `/impeccable critique staff/index.html`,
+  `/impeccable polish`, `/impeccable audit`), or, if the skill isn't listed,
+  read `.claude/skills/impeccable/SKILL.md` and follow it.
+- **The brand comes first.** `PRODUCT.md` at the top of the repo is what the
+  skill reads about Sisyphus: who uses each page, the colors (slate blue
+  `#4A6C86`, charcoal `#393636`, gray `#918F90`, white), the tilted blue band
+  headings, the hop and barrel badge that stays, Sam's voice. The skill's own
+  rule is "the brief wins", so it improves a page inside those rules. It never
+  swaps the palette, the logo or the look of the staff pages (`staff/look.css`)
+  on its own taste. A new look is Sam's call, shown to him first.
+- **Before calling UI work done**, run its checker once over what changed:
+  `.claude/skills/impeccable/scripts/impeccable detect --json --changed`.
+  Fix what is real (text too faint to read, things running off a phone
+  screen) and say what you left and why. This is on top of opening the page
+  in Playwright at phone and desktop width, not instead of it.
+- Its automatic checks after every edit (hooks) are off on purpose
+  (`.impeccable/config.json`): most threads here touch scripts, not pages.
+  The first run in a new session downloads the checker from Impeccable's
+  GitHub releases and checks it against `scripts/engine-checksums.txt`.
+- To update: copy `.claude/skills/impeccable/` and `.claude/agents/impeccable-*.md`
+  again from github.com/pbakaus/impeccable (its `.claude/` folder) in a pull
+  request. Don't edit the skill's files by hand.
+
 ## Style
 
 Code comments and emails are plain English for a non-programmer owner: say
