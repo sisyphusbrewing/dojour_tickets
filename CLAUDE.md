@@ -308,6 +308,13 @@ Dojour gotchas, learned the hard way:
   staff or manager login), and the address lives in
   `personal_inbox_settings`, never in this repo. Checks:
   `test_personal_inbox.py`.
+- **The books are read from Wave** (Sam, Dec 9 2026: "I'm in Wave and I can
+  make an app with an api"). `wave_books.py` (workflow "Wave books", daily)
+  saves every account's balance for the day in `wave_accounts`; Wave's API
+  gives accounts and balances, not transactions or reports, so a month's
+  numbers are the difference between two days' rows. It only reads: `ask()`
+  refuses anything but a query. Both tables answer to the service key only,
+  and the script prints counts only. Checks: `test_wave_books.py`.
 - **Reorder buttons** sit at the top of `supplies/` (Sam, Nov 17 2026: "it
   would be nice to have buttons to order stuff like that, Pretzels"). Each is
   the usual order email to one vendor (pretzels Von Hanson's, jerky Ye Olde
@@ -561,7 +568,8 @@ Workflows read secrets from GitHub Actions: `SHOPIFY_STORE`,
 `FROM_EMAIL`, `DOJOUR_STATE`, `BOOKING_IMAP_PASS` (an app password for the
 booking@ inbox, read by `booking_inbox.py`), `EVENTS_IMAP_PASS` (the same for
 events@, read by `events_inbox.py`), `PERSONAL_IMAP_PASS` (the same for Sam's
-personal Gmail, read by `personal_inbox.py`), and (for schedule texts, once set
+personal Gmail, read by `personal_inbox.py`), `WAVE_API_TOKEN` (Wave's key, read
+by `wave_books.py`), and (for schedule texts, once set
 up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or commit their values.
 `service_account.json` and `state.json` are gitignored for that reason.
 
@@ -575,7 +583,7 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    in dry-run mode if it has one, open the page in Playwright on desktop and
    phone width, or query the data that should have changed. Say what you
    checked. "Should work" is not done.
-3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock`
+3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock test_wave_books`
    (`pip install requests icalendar recurring-ical-events` first).
    They also run on every pull request. Tests must not depend on today's date;
    build show dates relative to now. Never skip or delete a test to go green.
