@@ -47,6 +47,14 @@ and Dojour. Counts always mean Shopify + Dojour together.
   reservations. Dojour's 90-seat cap is shared across a run's showtimes, so
   per-show blocking has to be done with holds.
 - `daily_sync.yml` runs the sync every 4 hours.
+- `maintain_shows.py` (same run) takes finished shows off the website. A
+  class or workshop comes down too once it is over (Sam, Dec 9 2026: "The
+  Stand up intro class shouldn't be showing up anymore"): a class showcase
+  like any show, a multi-week class 8 weeks after its start day. Tag
+  `no-auto-archive` keeps a listing up. The theme sorts the shows page by
+  date itself and puts anything with no upcoming date last, so a finished
+  listing left up looks like broken date sorting. Checks:
+  `test_maintain_shows.py`.
 - **The website fee is $4** since Nov 18 2026 (Sam OKed the preview): $3 to
   the host and feature as before, $1 to cover card processing. It is inside
   the price (all-in pricing). `ticket_fee.py` holds it; each show's product
@@ -590,7 +598,7 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    in dry-run mode if it has one, open the page in Playwright on desktop and
    phone width, or query the data that should have changed. Say what you
    checked. "Should work" is not done.
-3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock test_wave_books test_purchase_receipts`
+3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock test_wave_books test_purchase_receipts test_maintain_shows`
    (`pip install requests icalendar recurring-ical-events` first).
    They also run on every pull request. Tests must not depend on today's date;
    build show dates relative to now. Never skip or delete a test to go green.

@@ -82,3 +82,17 @@ def parse_show_datetime(text, now=None, require_time=False):
     floor = now - timedelta(days=60)
     upcoming = [c for c in candidates if c >= floor]
     return min(upcoming) if upcoming else max(candidates)
+
+
+def in_date_order(names, now=None):
+    """Showtime names sorted soonest first.
+
+    The Create Show form takes showtimes in whatever order they were typed.
+    "Sun Dec 13 • 5:00 PM, Wed Dec 9 • 7:00 PM" made a show whose card on the
+    website read "Sun & Wed Dec 13 & 9" (found Dec 9 2026). If any name has no
+    date we can read (e.g. "General Admission"), the list is left as typed.
+    """
+    dated = [(parse_show_datetime(n, now=now), i, n) for i, n in enumerate(names)]
+    if any(d is None for d, _, _ in dated):
+        return list(names)
+    return [n for _, _, n in sorted(dated)]

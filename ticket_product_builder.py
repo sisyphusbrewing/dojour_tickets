@@ -6,7 +6,7 @@ import requests
 from ticket_fee import new_show_fees, fee_line
 from datetime import datetime, timezone
 
-from show_dates import parse_show_datetime, CENTRAL_TZ
+from show_dates import parse_show_datetime, in_date_order, CENTRAL_TZ
 import show_links
 
 # ---------------------------------------------------------------------------
@@ -98,7 +98,8 @@ def generate_variants(showtimes_raw):
             seen.add(v)
             final_variants.append(v)
 
-    return final_variants if final_variants else ["General Admission"]
+    # Soonest first, even when the dates were typed out of order.
+    return in_date_order(final_variants) if final_variants else ["General Admission"]
 
 # ---------------------------------------------------------------------------
 # HTML DESCRIPTION FORMATTER
@@ -361,8 +362,10 @@ def main():
         print("ℹ️ Free Event detected ($0.00): no ticketing fee.")
     elif is_class:
         product_type = "Class"
-        tags = f"Comedy, Class, No Fee, no-auto-archive, {TITLE}"
-        print("ℹ️ Class detected: no ticketing fee, and it won't be auto-archived.")
+        # No "no-auto-archive" tag any more: the daily maintenance takes a
+        # class down by itself once it is over (Sam, Dec 9 2026).
+        tags = f"Comedy, Class, No Fee, {TITLE}"
+        print("ℹ️ Class detected: no ticketing fee. It comes off the site by itself once it is over.")
     else:
         product_type = "Tickets"
         tags = f"Comedy, Ticket, Live Event, fee-included, {TITLE}"
