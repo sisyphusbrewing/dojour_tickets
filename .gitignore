@@ -4,6 +4,7 @@ service_account.json
 __pycache__/
 posters/out/
 social/out/
+social/out-mic/
 supabase/functions/ical-proxy/boards.ts
 
 # Gift card station: the club wifi password lives only on the station.

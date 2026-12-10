@@ -330,6 +330,20 @@ Dojour gotchas, learned the hard way:
   `purchase_receipts` (service key only), so a card charge in Wave can be
   matched to what was bought. A new store is one line in `STORES`. Counts
   only in the log. Checks: `test_purchase_receipts.py`.
+- **The mic stories post themselves** (Sam, Dec 9 2026: "the Tuesday open mic
+  list should get automatically posted to the Sisyphus Story", and the same
+  for promoting the Thursday Showcase). `social/weekly-mics/mic_story.js`
+  draws them: Tuesday is tonight's list as a set list taped to the stage
+  floor (the host, the running order the website shows at 6:35 PM,
+  first-timers marked; it asks for the 6:30 draw first in case no staff page
+  was open), Thursday is the bar receipt with today's date and the curator
+  when one is saved on `/mic/hosts.html`. The workflow "Mic stories" (by hand
+  only) puts the picture on the `mic-stories` release. No script can post to
+  Instagram, so two Claude scheduled tasks ("Tuesday mic list story", Tuesdays
+  6:36 PM Central, and "Thursday Showcase story", Thursdays 11:47 AM) start
+  the workflow and post the picture as a story through Metricool. No list, or
+  no showcase on the calendar that day, means no story. Checks:
+  `test_mic_story.py`.
 - **Reorder buttons** sit at the top of `supplies/` (Sam, Nov 17 2026: "it
   would be nice to have buttons to order stuff like that, Pretzels"). Each is
   the usual order email to one vendor (pretzels Von Hanson's, jerky Ye Olde
@@ -598,7 +612,7 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    in dry-run mode if it has one, open the page in Playwright on desktop and
    phone width, or query the data that should have changed. Say what you
    checked. "Should work" is not done.
-3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock test_wave_books test_purchase_receipts test_maintain_shows`
+3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock test_wave_books test_purchase_receipts test_maintain_shows test_mic_story`
    (`pip install requests icalendar recurring-ical-events` first).
    They also run on every pull request. Tests must not depend on today's date;
    build show dates relative to now. Never skip or delete a test to go green.

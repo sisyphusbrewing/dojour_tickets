@@ -2,11 +2,16 @@
 // "Remind comics that they can still sign up at the bar from 6-7 for the open
 // slots", and of the first try: "The look needs to change it's too similar to
 // the previous posts"). No tilted band, no dark page: one long receipt.
-// Usage: node story.js <outdir> ["THU DEC 3"]
+// Usage: node story.js <outdir> ["THU DEC 3"] ["Curator's name"] [file name]
+// With a curator (the night's host, from /mic/hosts.html) the receipt names them.
+// mic_story.js runs this every Thursday (Sam, Dec 9 2026).
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const K = require('../tuesday-hill/story.js');
 const day = process.argv[3] || 'THU DEC 3';
+const curator = (process.argv[4] || '').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 40);
+const fileName = process.argv[5] || 'thursday-receipt-story.jpg';
+const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const seal = K.pieces('barrelmark', ['arcTop', 'barrel', 'hopsL', 'hopsR'], { B: '#393637', W: '#f6f3ea', K: '#393637' });
 const zig = n => { let p = []; for (let i = 0; i <= n; i++) p.push(`${(100 * i / n).toFixed(2)}% ${i % 2 ? '100%' : 'calc(100% - 22px)'}`); return p.join(','); };
 const zigTop = n => { let p = []; for (let i = n; i >= 0; i--) p.push(`${(100 * i / n).toFixed(2)}% ${i % 2 ? '0' : '22px'}`); return p.join(','); };
@@ -26,6 +31,8 @@ hr{border:0;border-top:4px dashed #393637;margin:22px 0}
 .big{font-weight:700;font-size:104px;line-height:1.02;letter-spacing:-3px}
 .big2{font-weight:700;font-size:57px;letter-spacing:1px;margin-top:8px}
 .row{display:flex;align-items:baseline;font-size:36px;font-weight:700;margin:12px 0;text-align:left}
+.row em{font-style:normal;white-space:nowrap}
+.tight .row{margin:7px 0}.tight hr{margin:17px 0}
 .row i{flex:1;border-bottom:4px dotted #8f8d8a;margin:0 12px;transform:translateY(-8px)}
 .comics{background:#393637;color:#f6f3ea;padding:26px 10px 30px;margin:0 -24px}
 .comics .a{font-weight:700;font-size:35px;letter-spacing:6px}
@@ -36,7 +43,7 @@ hr{border:0;border-top:4px dashed #393637;margin:22px 0}
 .fine{font-size:28px;letter-spacing:2px;margin-top:14px;font-weight:700}
 </style></head><body>
 <div class="shadow"></div>
-<div class="paper">
+<div class="paper${curator ? ' tight' : ''}">
   <svg width="150" height="104" viewBox="${seal.bb[0]} ${seal.bb[1]} ${seal.w} ${seal.h}">${seal.svg}</svg>
   <div class="club">SISYPHUS COMEDY CLUB</div>
   <div class="small">${day} · MINNEAPOLIS</div>
@@ -46,6 +53,7 @@ hr{border:0;border-top:4px dashed #393637;margin:22px 0}
   <hr>
   ${row('SHOWTIME', '8:00 PM')}
   ${row('ADMISSION', '$0.00')}
+  ${curator ? row('CURATED BY', `<em class="who">${esc(curator)}</em>`) : ''}
   ${row('3 BOOKED COMICS', 'PAID')}
   ${row('OPEN SLOTS', 'YOURS?')}
   <hr>
@@ -61,6 +69,8 @@ hr{border:0;border-top:4px dashed #393637;margin:22px 0}
   const p = await b.newPage({ deviceScaleFactor: 1, viewport: { width: 1080, height: 1920 } });
   await p.setContent(html, { waitUntil: 'networkidle' });
   await p.evaluate(() => document.fonts.ready);
-  await p.screenshot({ path: path.join(out, 'thursday-receipt-story.jpg'), type: 'jpeg', quality: 93 });
+  // A long curator name gets smaller letters instead of pushing the row wider than the paper.
+  await p.evaluate(() => { const e = document.querySelector('.who'); if (!e) return; const r = e.closest('.row'); let s = 36; while (r.scrollWidth > r.clientWidth + 1 && s > 18) { s -= 2; e.style.fontSize = s + 'px'; } });
+  await p.screenshot({ path: path.join(out, fileName), type: 'jpeg', quality: 93 });
   await b.close();
 })();
