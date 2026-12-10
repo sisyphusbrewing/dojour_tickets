@@ -78,7 +78,7 @@ function pusher(P0, slope, k, col, gait) {
   const e1 = joint(sh, hand, 4.7, 4.5, low);
   o += limb(sh, 1.15, e1, 0.85, col.man) + limb(e1, 0.85, hand, 0.65, col.man);
   const bc = M(C);
-  return { svg: o, rock: { cx: bc[0], cy: bc[1], r: R * k }, backX: M(back)[0] };
+  return { svg: o, rock: { cx: bc[0], cy: bc[1], r: R * k }, backX: M(back)[0], head: { cx: hc[0], cy: hc[1], r: 2.05 * k } };
 }
 
 // Lettering in the manner of the logo's SISYPHUS: solid letters with a thin line
