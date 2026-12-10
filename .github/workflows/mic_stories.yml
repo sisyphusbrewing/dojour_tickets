@@ -1,0 +1,82 @@
+name: Mic stories
+
+# Draws the week's two mic stories for Instagram (social/weekly-mics/mic_story.js)
+# and keeps them on the repo's "mic-stories" release, where a post can pick them up:
+#   .../releases/download/mic-stories/tuesday-list-<date>.jpg
+#   .../releases/download/mic-stories/thursday-showcase-<date>.jpg
+# Tuesday is tonight's open mic list (Sam, Dec 9 2026: "the Tuesday open mic list
+# should get automatically posted to the Sisyphus Story"); Thursday is the
+# Thursday Showcase receipt with today's date.
+#
+# It has no schedule of its own on purpose: GitHub drops scheduled runs here, and
+# the list only exists at 6:35 PM. Claude's scheduled tasks "Tuesday mic list
+# story" (Tuesdays 6:36 PM Central) and "Thursday Showcase story" (Thursdays
+# 11:47 AM Central) start it, wait for the picture and post it through Metricool.
+# When there is nothing to post (no list, no showcase that day) it says so and
+# makes no picture. The log never shows a name.
+
+on:
+  workflow_dispatch:
+    inputs:
+      night:
+        description: 'Which story'
+        required: true
+        type: choice
+        options: [tuesday, thursday]
+      sample:
+        description: 'Made-up names, to check the drawing works (file name starts with sample-). Never posted.'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mic-stories-${{ inputs.night }}
+  cancel-in-progress: false
+
+jobs:
+  story:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install the browser that draws the picture
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Draw the story
+        id: draw
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node social/weekly-mics/mic_story.js "${{ inputs.night }}" social/out-mic ${{ inputs.sample && '--sample' || '' }}
+
+      - name: Publish to the "mic-stories" release
+        if: ${{ steps.draw.outputs.post == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ steps.draw.outputs.file }}
+        run: |
+          if ! gh release view mic-stories >/dev/null 2>&1; then
+            gh release create mic-stories --title "Mic stories" --notes "This week's Tuesday open mic list and Thursday Showcase story images (1080x1920)." --latest=false
+          fi
+          gh release upload mic-stories "social/out-mic/$FILE" --clobber
+          # Keep the 8 newest pictures.
+          gh release view mic-stories --json assets -q '.assets | sort_by(.createdAt) | reverse | .[8:] | .[].name' | while read -r old; do
+            [ -n "$old" ] && gh release delete-asset mic-stories "$old" -y
+          done
+          echo "STORY https://github.com/${{ github.repository }}/releases/download/mic-stories/$FILE" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Nothing to post
+        if: ${{ steps.draw.outputs.post != 'true' }}
+        run: echo "NO STORY ${{ steps.draw.outputs.why }}" | tee -a "$GITHUB_STEP_SUMMARY"

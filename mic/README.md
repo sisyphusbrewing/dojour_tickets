@@ -38,6 +38,9 @@ the online sign-ups (Sam, Nov 9 2026).
 - At 6:35 PM the running order shows by itself at the top of `index.html`
   (so on the website's open mic page), stage names only (Sam, Nov 17 2026:
   "at 6:35 the list should automatically post online"). `mic_public_lineup()`.
+- At 6:36 PM the same list goes on the Instagram story by itself (Sam, Dec 9
+  2026): `social/weekly-mics/mic_story.js` draws it, see "The mic stories post
+  themselves" in CLAUDE.md.
 - `hosts.html` (managers; Sam, Nov 17 2026: "a spot for Grace to put the open
   mic host and showcase hosts in to track them"): the next 10 weeks of
   Tuesdays and Thursdays, one host name each, saved in `mic_hosts` by date.
