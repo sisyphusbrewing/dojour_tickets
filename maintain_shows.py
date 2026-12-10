@@ -11,9 +11,16 @@ Then re-sorts the Comedy Tickets & Events collection by next show date, and
 saves each showtime's exact start (custom.show_start, e.g.
 "2026-11-20T20:00:00-06:00") so the theme can publish Google event listings.
 
+Classes and workshops are archived too once they are over (Sam, Dec 9 2026:
+"The Stand up intro class shouldn't be showing up anymore"; it had sat at the
+bottom of the shows page since October, which made the dates look out of
+order). A class with a clock time ("Sun Nov 15 • 3:00 PM", a class showcase)
+is over like any show. A class with only a start day ("Starts Sunday October
+11th - Multiple Week Class") is over 8 weeks after that day.
+
 Left alone on purpose:
   * the Ticket Fee and Private Event Deposit products
-  * anything tagged "no-auto-archive" or that looks like a class/workshop
+  * anything tagged "no-auto-archive"
   * any show with a date the script can't read (it is listed in the log)
 
 Safety: DRY_RUN=1 prints what would happen without changing anything, and
@@ -34,6 +41,7 @@ import show_links
 API_VERSION = "2025-07"
 COLLECTION_HANDLE = "comedy-and-events"
 GRACE_HOURS = 12                      # same grace window as the door list
+CLASS_RUN_DAYS = 56                   # a multi-week class is over 8 weeks after its start day
 SKIP_HANDLES = {"ticket-fee", "deposit"}
 CLASS_PATTERN = re.compile(r"\b(class|classes|workshop|course)\b", re.IGNORECASE)
 MAX_ARCHIVE_PER_RUN = int(os.environ.get("MAX_ARCHIVE_PER_RUN", "8"))
@@ -93,7 +101,7 @@ PRODUCTS_QUERY = """
 query ActiveShows($cursor: String) {
   products(first: 50, after: $cursor, query: "status:active") {
     nodes {
-      id title handle productType tags isGiftCard
+      id title handle productType tags isGiftCard createdAt
       options { name }
       variants(first: 100) {
         nodes {
@@ -138,6 +146,36 @@ def skip_reason(product):
     return None
 
 
+def class_over_at(product, now):
+    """When a class or workshop is over, or None if one of its dates can't be read.
+
+    A date with a clock time is a one-day thing (a showcase, a workshop) and is
+    over when it has happened. A start day with no time is a multi-week class,
+    over CLASS_RUN_DAYS later. A class name has no year in it, so the year is
+    worked out from the day the listing was made, not from today: read from
+    today, a class that began in October turns into next October's class once
+    it is two months old.
+    """
+    made = now
+    if product.get("createdAt"):
+        try:
+            made = datetime.fromisoformat(product["createdAt"].replace("Z", "+00:00")).astimezone(CENTRAL_TZ)
+        except ValueError:
+            pass
+    ends = []
+    for v in product["variants"]["nodes"]:
+        text = date_text(v)
+        timed = parse_show_datetime(text, now=made, require_time=True)
+        if timed:
+            ends.append(timed)
+            continue
+        start = parse_show_datetime(text, now=made)
+        if not start:
+            return None
+        ends.append(start + timedelta(days=CLASS_RUN_DAYS))
+    return max(ends) if ends else None
+
+
 def plan(products, now):
     """Decide what to do with each product. Pure function - easy to test."""
     cutoff = now - timedelta(hours=GRACE_HOURS)
@@ -145,6 +183,16 @@ def plan(products, now):
 
     for p in products:
         reason = skip_reason(p)
+        if reason == "class/workshop":
+            # A class comes down in one piece when it is over; its dates are never trimmed.
+            over = class_over_at(p, now)
+            if over is None:
+                actions["skipped"].append((p, "class/workshop with no date the script can read"))
+            elif over < cutoff:
+                actions["archive"].append((p, over))
+            else:
+                actions["skipped"].append((p, "class/workshop still running"))
+            continue
         if reason:
             actions["skipped"].append((p, reason))
             continue
@@ -430,7 +478,7 @@ def main():
         sys.exit(1)
 
     for p, last in actions["archive"]:
-        print(f"  ✓ archive  {p['title']}  (last show {last:%a %b %-d, %Y})")
+        print(f"  ✓ archive  {p['title']}  (over {last:%a %b %-d, %Y})")
         if not DRY_RUN:
             archive_product(shop, p)
 
