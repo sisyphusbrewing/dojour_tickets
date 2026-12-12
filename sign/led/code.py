@@ -54,6 +54,62 @@ ROTATION = 0
 POWER_MA = 8000
 MA_PER_LED = 0.98  # full white; 4 A over 4096 LEDs
 
+# ---- a board with a new job ----
+# The square chalkboard ran on this kind of board until a Raspberry Pi took it over
+# (Nov 12 2026). Sam then put that board on a 64x32 panel as the green room clock
+# (Dec 12 2026: "I have the stage timer for the green room plugged in"). It still had
+# this program and SIGN_HEIGHT = 128 on it, and it already knew the Wi-Fi. So a board
+# set up as the square turns itself into the green room clock here: it downloads the
+# stage clock's three files, adds the one settings line that makes a clock the green
+# room's, and restarts. Nothing is swapped in unless all three files arrived whole.
+# No board runs the square from this program any more; if one ever does again, take
+# this part out first.
+CLOCK_SITE = "https://staff.sisyphusbrewing.com/timer/led/"
+CLOCK_FILES = ("kevin.py", "boot.py", "code.py")
+
+
+def become_green_room_clock():
+    wifi.radio.connect(os.getenv("CIRCUITPY_WIFI_SSID"), os.getenv("CIRCUITPY_WIFI_PASSWORD"), timeout=15)
+    pool = adafruit_connection_manager.get_radio_socketpool(wifi.radio)
+    ssl = adafruit_connection_manager.get_radio_ssl_context(wifi.radio)
+    with open("roots.pem") as f:
+        ssl.load_verify_locations(cadata=f.read())
+    web = adafruit_requests.Session(pool, ssl)
+    for name in CLOCK_FILES:
+        r = web.get(CLOCK_SITE + name + "?t=%d" % time.monotonic_ns())
+        new = r.content if r.status_code == 200 else None
+        r.close()
+        if not new:
+            raise RuntimeError("no " + name)
+        try:
+            compile(new.decode(), name, "exec")  # raises on a broken or cut-off file
+        except NameError:  # a build without compile(): trust the download
+            pass
+        with open(name + ".new", "wb") as f:
+            f.write(new)
+        new = None
+    with open("settings.toml") as f:
+        has_room = "CLOCK_ROOM" in f.read()
+    if not has_room:  # added to the end; the Wi-Fi lines above it are never rewritten
+        with open("settings.toml", "a") as f:
+            f.write('\nCLOCK_ROOM = "green"\n')
+    for name in CLOCK_FILES:  # code.py last: once it is swapped the board is a clock
+        try:
+            os.remove(name)
+        except OSError:
+            pass
+        os.rename(name + ".new", name)
+    microcontroller.reset()
+
+
+if SQUARE:
+    try:
+        become_green_room_clock()
+    except Exception as e:  # Wi-Fi not up yet, or the site was busy: try again in a minute
+        print("clock handoff", e)
+        time.sleep(60)
+        microcontroller.reset()
+
 if SQUARE:
     WIDTH = HEIGHT = 128
     # Colour depth 2 (Sam, Nov 11 2026): with four panels in one chain, depth 3 and up
