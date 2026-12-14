@@ -29,7 +29,7 @@ def iso(t):
 def pure_functions():
     """stamp() and wall_clock() lifted out of code.py, which can't be imported whole."""
     tree = ast.parse(CODE.read_text())
-    keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("stamp", "wall_clock")]
+    keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("stamp", "wall_clock", "seconds_between")]
     space = {}
     exec(compile(ast.Module(keep, []), str(CODE), "exec"), space)
     return space
@@ -192,6 +192,17 @@ class WallClock(unittest.TestCase):
                     want = "%d:%02d" % ((local.hour + 11) % 12 + 1, local.minute)
                     self.assertEqual(f["wall_clock"](iso(t))[0], want, t)
                     t += dt.timedelta(minutes=1)
+
+    def test_server_stamps_with_short_fractions(self):
+        # The server drops zeros off the end of the fraction of a second, so about
+        # one answer in ten is short. That crashed the green room clock (Dec 14 2026).
+        f = pure_functions()
+        for tail in ("", ".9", ".9432", ".94320", ".943216"):
+            text = "2027-01-09T01:59:30" + tail + "+00:00"
+            self.assertEqual(f["wall_clock"](text), ("7:59", "PM"), text)
+            self.assertAlmostEqual(f["stamp"](text)[1], 7170 + float("0" + tail), 2, text)
+        self.assertAlmostEqual(
+            f["seconds_between"]("2027-01-09T01:59:30.5+00:00", "2027-01-09T02:00:00+00:00"), 29.5, 2)
 
     def test_counts_on_between_answers(self):
         f = pure_functions()

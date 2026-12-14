@@ -354,7 +354,16 @@ def stamp(text):
     """'2026-10-16T22:03:39.181132+00:00' -> (day number, seconds into the day), UTC.
     Kept as two parts because CircuitPython floats are 32-bit."""
     y, mo, d = int(text[0:4]), int(text[5:7]), int(text[8:10])
-    frac = float("0." + text[20:26]) if text[19] == "." else 0.0
+    # The server drops zeros off the end of the fraction ("...46.9432+00:00"), so
+    # read only the digits that are there. Reading a fixed six crashed the green
+    # room clock about 15 seconds after every power-up (found Dec 14 2026).
+    frac = 0.0
+    if text[19:20] == ".":
+        end = 20
+        while end < len(text) and text[end].isdigit():
+            end += 1
+        if end > 20:
+            frac = float("0." + text[20:end])
     secs = int(text[11:13]) * 3600 + int(text[14:16]) * 60 + int(text[17:19]) + frac
     # days from civil (Howard Hinnant), exact for any Gregorian date
     if mo <= 2:
