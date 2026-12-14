@@ -9,7 +9,7 @@
 # dump of the staff database. Since Nov 30 2026 the same snapshots are also
 # copied to the NAS (see "A second copy on the NAS" below), which keeps every
 # night for two weeks, a week for two months and a month for a year. This PC
-# keeps the last 3 nights (7 while the NAS is away). restic stores each file
+# keeps the last 3 nights once the NAS has them. restic stores each file
 # only once, so 30 nights of the same recordings take the space of one.
 #
 # When it's done it tells the database whether it worked (device_heartbeat),
@@ -161,19 +161,29 @@ if (Test-Path "$staging\supabase-public.dump") {
 # months after it was cleared from Videos, and on Dec 5 2026 the disk filled
 # up in the middle of cutting a show. So once tonight's copy to the NAS has
 # worked, this PC keeps only the last 3 nights.
-# On a night the NAS copy did not work it keeps 7 nights (Dec 14 2026). It
-# used to keep the whole long history then, and with the NAS gone for a week
-# the store grew from 198 to 365 GB and the disk was filling up again, which
-# would have stopped the backup and the show recordings both. If the disk is
-# already under 150 GB free it keeps 3, NAS or no NAS: a short history beats
-# no backup at all.
+# On a night the NAS copy did not work, nothing is dropped here beyond the
+# long history, so no night is lost before the NAS has it. That has a cost:
+# with the NAS gone for a week in Dec 2026 the store grew from 198 to 365 GB
+# and the disk was filling up again. Dropping history that has no second
+# copy can't be undone, so it is Sam's call, not this script's: only when
+# backup.env has KEEP_NIGHTS_NAS_AWAY=7 (or another number) does this PC keep
+# just that many nights while the NAS is away, and 3 once the disk is under
+# 150 GB free. Without that line it keeps the long history, as before.
 # "--group-by host" matters: without it restic sorts the nights into piles by
 # which folders and files were backed up, a new Companion backup file in
 # Downloads starts a new pile, and "keep 3" keeps 3 of every pile.
 $repoDrive = Get-PSDrive -Name ($conf.RESTIC_REPOSITORY.Substring(0, 1)) -ErrorAction SilentlyContinue
 $tight = $repoDrive -and ($repoDrive.Free / 1GB) -lt 150
-$keepNights = if ((-not $nasProblem) -or $tight) { 3 } else { 7 }
-& $restic forget --tag nightly --group-by host --keep-daily $keepNights --prune 2>&1 | Add-Content $log
+$keepAway = 0
+[void][int]::TryParse("$($conf.KEEP_NIGHTS_NAS_AWAY)", [ref]$keepAway)
+if (-not $nasProblem) {
+    & $restic forget --tag nightly --group-by host --keep-daily 3 --prune 2>&1 | Add-Content $log
+} elseif ($keepAway -gt 0) {
+    $keepNights = if ($tight) { [math]::Min(3, $keepAway) } else { $keepAway }
+    & $restic forget --tag nightly --group-by host --keep-daily $keepNights --prune 2>&1 | Add-Content $log
+} else {
+    & $restic forget --tag nightly --group-by host --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune 2>&1 | Add-Content $log
+}
 if ($LASTEXITCODE -ne 0) { $problems += 'restic forget/prune failed' }
 
 $drive = Get-PSDrive -Name ($conf.RESTIC_REPOSITORY.Substring(0, 1)) -ErrorAction SilentlyContinue
