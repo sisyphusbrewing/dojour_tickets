@@ -7,10 +7,10 @@
 # second drive still has no partition): the show recordings and clips, the OBS and Companion
 # settings, the Companion backups in Downloads, a copy of this repo and a
 # dump of the staff database. Since Nov 30 2026 the same snapshots are also
-# copied to the NAS (see "A second copy on the NAS" below).
-# restic keeps every night for two weeks, a week for two months and a month
-# for a year, and stores each file only once, so 30 nights of the same
-# recordings take the space of one.
+# copied to the NAS (see "A second copy on the NAS" below), which keeps every
+# night for two weeks, a week for two months and a month for a year. This PC
+# keeps the last 3 nights (7 while the NAS is away). restic stores each file
+# only once, so 30 nights of the same recordings take the space of one.
 #
 # When it's done it tells the database whether it worked (device_heartbeat),
 # and Sam gets an email if it failed or stops running (schedule_notify.py).
@@ -82,12 +82,28 @@ if ((Get-Date).DayOfWeek -eq 'Sunday') {
 # are, still encrypted with the same password, so the NAS holds nothing
 # readable. If the NAS is at a new address, put NAS_REPOSITORY=\\<address>\sisyphus\restic
 # in backup.env. Once a copy has worked, a night without one counts as a
-# problem and Sam is told; before that it is only noted in the log.
+# problem and Sam is told (see below for how often); before that it is only
+# noted in the log.
 $nas = if ($conf.NAS_REPOSITORY) { $conf.NAS_REPOSITORY } else { '\\192.168.86.57\sisyphus\restic' }
 $nasWorked = "$state\nas-copy-ok.txt"
 $nasNote = 'no NAS copy'
 $nasProblem = $null
-if (Test-Path (Split-Path $nas -Parent)) {
+
+# Is the NAS really at that address? (Dec 14 2026.) The NAS dropped off the
+# network on Dec 7 2026 and the router handed its address to another device,
+# twice. So before this PC offers the NAS login to whatever answers there, it
+# checks the network card's own number (the MAC), which no other device has.
+# A new NAS would need NAS_MAC=<its number> in backup.env.
+$nasMac = if ($conf.NAS_MAC) { $conf.NAS_MAC } else { '90-09-D0-A7-0C-8F' }
+$nasHost = $nas.TrimStart('\').Split('\')[0]
+$nasThere = $false
+if ($nasHost -match '^\d+\.\d+\.\d+\.\d+$') {
+    ping -n 2 -w 1000 $nasHost | Out-Null
+    $seen = Get-NetNeighbor -IPAddress $nasHost -ErrorAction SilentlyContinue | Where-Object { $_.LinkLayerAddress -and $_.State -ne 'Unreachable' }
+    $nasThere = [bool]($seen | Where-Object { ($_.LinkLayerAddress -replace '[^0-9A-Fa-f]', '') -eq ($nasMac -replace '[^0-9A-Fa-f]', '') })
+} else { $nasThere = $true }   # a name, not an address: nothing to compare
+
+if ($nasThere -and (Test-Path (Split-Path $nas -Parent))) {
     $fromLocal = @('--from-repo', $conf.RESTIC_REPOSITORY, '--from-password-file', "$state\restic-pass.txt")
     if (-not (Test-Path "$nas\config")) {
         # First night: make the NAS store, cut the same way as the PC's so nothing is stored twice.
@@ -108,9 +124,34 @@ if (Test-Path (Split-Path $nas -Parent)) {
         Set-Content $nasWorked (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
     }
 } else { $nasProblem = 'NAS not reachable' }
+
+# How many nights the NAS has gone without a copy, and whether to tell Sam
+# tonight. (Sam, Dec 11 2026: "repeat failures get fixed, not reported".) The
+# NAS was off the network from Dec 7 2026 and the same "backup failed" email
+# went out every morning for over a week, though this PC's own backup worked
+# every one of those nights. So a missing NAS is now said on the first night
+# and then once a week, not daily. The nights in between still say it in the
+# note, which the 10-minute check-in carries, so it is never hidden.
+$nasNights = 0
 if ($nasProblem) {
     Say "NAS: $nasProblem."
-    if (Test-Path $nasWorked) { $problems += $nasProblem } else { $nasNote = "NAS copy not working yet ($nasProblem)" }
+    if (Test-Path $nasWorked) {
+        $last = [datetime]::MinValue
+        [void][datetime]::TryParse((Get-Content $nasWorked -Raw).Trim(), [ref]$last)
+        $nasNights = [math]::Max(1, [int]((Get-Date).Date - $last.Date).TotalDays)
+        if ($nasNights % 7 -eq 1) { $problems += "$nasProblem for $nasNights night$(if ($nasNights -ne 1) { 's' }), this PC's own copy is fine" }
+        else { $nasNote = "NAS away $nasNights nights, this PC's own copy is fine" }
+    } else { $nasNote = "NAS copy not working yet ($nasProblem)" }
+}
+
+# The staff database, one small file a night, kept for 60 nights beside the
+# store (Dec 14 2026). It is about 1 MB, so it costs nothing, and it means the
+# short history below never shortens how far back the database can be put back.
+$dumps = Join-Path (Split-Path $conf.RESTIC_REPOSITORY -Parent) 'db-dumps'
+if (Test-Path "$staging\supabase-public.dump") {
+    New-Item -ItemType Directory -Force $dumps | Out-Null
+    Copy-Item "$staging\supabase-public.dump" "$dumps\supabase-public-$(Get-Date -Format 'yyyy-MM-dd').dump" -Force
+    Get-ChildItem "$dumps\supabase-public-*.dump" | Sort-Object Name -Descending | Select-Object -Skip 60 | Remove-Item -Force
 }
 
 # How long this PC's own store keeps a night (Dec 5 2026). The long history,
@@ -119,17 +160,20 @@ if ($nasProblem) {
 # long history it had grown to 224 GB: every show recording stayed in it for
 # months after it was cleared from Videos, and on Dec 5 2026 the disk filled
 # up in the middle of cutting a show. So once tonight's copy to the NAS has
-# worked, this PC keeps only the last 3 nights. On a night the NAS copy did
-# not work, nothing is dropped here beyond the long history, so no night is
-# ever lost before the NAS has it.
+# worked, this PC keeps only the last 3 nights.
+# On a night the NAS copy did not work it keeps 7 nights (Dec 14 2026). It
+# used to keep the whole long history then, and with the NAS gone for a week
+# the store grew from 198 to 365 GB and the disk was filling up again, which
+# would have stopped the backup and the show recordings both. If the disk is
+# already under 150 GB free it keeps 3, NAS or no NAS: a short history beats
+# no backup at all.
 # "--group-by host" matters: without it restic sorts the nights into piles by
 # which folders and files were backed up, a new Companion backup file in
 # Downloads starts a new pile, and "keep 3" keeps 3 of every pile.
-if ($nasNote -like 'NAS copy * snapshots' -and -not $nasProblem) {
-    & $restic forget --tag nightly --group-by host --keep-daily 3 --prune 2>&1 | Add-Content $log
-} else {
-    & $restic forget --tag nightly --group-by host --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune 2>&1 | Add-Content $log
-}
+$repoDrive = Get-PSDrive -Name ($conf.RESTIC_REPOSITORY.Substring(0, 1)) -ErrorAction SilentlyContinue
+$tight = $repoDrive -and ($repoDrive.Free / 1GB) -lt 150
+$keepNights = if ((-not $nasProblem) -or $tight) { 3 } else { 7 }
+& $restic forget --tag nightly --group-by host --keep-daily $keepNights --prune 2>&1 | Add-Content $log
 if ($LASTEXITCODE -ne 0) { $problems += 'restic forget/prune failed' }
 
 $drive = Get-PSDrive -Name ($conf.RESTIC_REPOSITORY.Substring(0, 1)) -ErrorAction SilentlyContinue
