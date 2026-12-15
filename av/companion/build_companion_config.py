@@ -989,15 +989,25 @@ CANDLE_CODES = {True: "0x10ED00FF", False: "0x10ED40BF"}
 # flip a candle back.
 CANDLE_BURSTS = 4
 CANDLE_GAP = 20  # tenths of a second between pulses: two seconds
+# The three blasters take turns instead of all firing at the same instant: the second starts
+# 0.6 of a second after the first and the third 1.3 seconds after, so each one's pulses land in
+# the quiet between the others' (a pulse lasts well under half a second). Found Dec 14 2026 on
+# the crowd camera: with all three firing together ON lit 6 of 6 candles, but OFF left one or two
+# lit each time, and each of those went off on the first try from one blaster on its own. A
+# candle that sees two blasters at once hears a garble.
+CANDLE_STAGGER = [0, 6, 13]  # tenths of a second each blaster waits before its first pulse
 
 
 def candles(on):
     send = "IRsend " + json.dumps({"Protocol": "NEC", "Bits": 32, "Data": CANDLE_CODES[on], "Repeat": 1},
                                   separators=(",", ":"))
-    body = quote("Backlog " + f";Delay {CANDLE_GAP};".join([send] * CANDLE_BURSTS), safe="")
-    return [action(HTTP, "get", url=f"http://{ip}/cm?cmnd={body}", header="",
-                   jsonResultDataVariable="", result_stringify=True, statusCodeVariable="")
-            for ip in CANDLE_BLASTERS]
+    pulses = f";Delay {CANDLE_GAP};".join([send] * CANDLE_BURSTS)
+    out = []
+    for ip, wait in zip(CANDLE_BLASTERS, CANDLE_STAGGER):
+        body = quote("Backlog " + (f"Delay {wait};" if wait else "") + pulses, safe="")
+        out.append(action(HTTP, "get", url=f"http://{ip}/cm?cmnd={body}", header="",
+                          jsonResultDataVariable="", result_stringify=True, statusCodeVariable=""))
+    return out
 
 
 CANDLE_COLOR = 0xB06000
