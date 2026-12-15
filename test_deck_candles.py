@@ -33,6 +33,8 @@ class CandlePulses(unittest.TestCase):
             for cmd in sent:
                 self.assertTrue(cmd.startswith("Backlog "))
                 parts = cmd[len("Backlog "):].split(";")
+                if not parts[0].startswith("IRsend "):
+                    parts = parts[1:]  # this blaster's wait for its turn, checked below
                 pulses = [p for p in parts if p.startswith("IRsend ")]
                 gaps = [p for p in parts if p.startswith("Delay ")]
                 self.assertEqual(len(pulses), 4)
@@ -42,6 +44,27 @@ class CandlePulses(unittest.TestCase):
                 for p in pulses:
                     self.assertIn(deck.CANDLE_CODES[on], p)
                     self.assertNotIn(deck.CANDLE_CODES[not on], p)
+
+    def test_the_blasters_take_turns(self):
+        """No two blasters fire at the same moment: with all three at once, OFF left candles
+        lit (crowd camera, Dec 14 2026). Each pulse time, in tenths of a second from the key
+        press, must be at least half a second from every other blaster's."""
+        self.assertEqual(len(deck.CANDLE_STAGGER), len(deck.CANDLE_BLASTERS))
+        for on in (True, False):
+            times = []
+            for cmd in commands(on):
+                t, mine = 0, []
+                for part in cmd[len("Backlog "):].split(";"):
+                    if part.startswith("Delay "):
+                        t += int(part.split()[1])
+                    else:
+                        mine.append(t)
+                times.append(mine)
+            for i, a in enumerate(times):
+                for b in times[i + 1:]:
+                    for x in a:
+                        for y in b:
+                            self.assertGreaterEqual(abs(x - y), 5)
 
     def test_every_look_and_key_uses_the_same_pulses(self):
         # PRE-SHOW, DAYTIME, ALL OFF and the CANDLES key all go through candles_set().
