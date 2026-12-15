@@ -978,17 +978,22 @@ CANDLE_BLASTERS = ["192.168.86.74", "192.168.86.45", "192.168.86.81"]  # Candles
 CANDLE_CODES = {True: "0x10ED00FF", False: "0x10ED40BF"}
 
 
-# Each ON or OFF goes out in CANDLE_BURSTS bursts half a second apart (Sam, Nov 19 2026: "they
-# should probably send the pulse multiple times for each on and for each off"), so a candle that
-# missed the first one still catches it. The blaster spaces them itself (Tasmota Backlog + Delay,
-# in tenths of a second); ON and OFF are separate codes, so a repeat can never flip a candle back.
-CANDLE_BURSTS = 3
+# Each ON or OFF goes out as CANDLE_BURSTS pulses, CANDLE_GAP tenths of a second apart, so a
+# candle that missed the first one still catches a later one (Sam, Nov 19 2026: "they should
+# probably send the pulse multiple times for each on and for each off"). Four pulses a full
+# second apart since Dec 14 2026 (Sam: "it should turn them on 4 pulses spaced out and then when
+# you turn them off 4 spaced out pulses"; it was three, half a second apart). The blaster spaces
+# them itself (Tasmota Backlog + Delay, in tenths of a second), so a key press is still one
+# quick call to each blaster and the last pulse lands about three seconds later. ON and OFF are
+# separate codes, so a repeat can never flip a candle back.
+CANDLE_BURSTS = 4
+CANDLE_GAP = 10  # tenths of a second between pulses: one second
 
 
 def candles(on):
     send = "IRsend " + json.dumps({"Protocol": "NEC", "Bits": 32, "Data": CANDLE_CODES[on], "Repeat": 1},
                                   separators=(",", ":"))
-    body = quote("Backlog " + ";Delay 5;".join([send] * CANDLE_BURSTS), safe="")
+    body = quote("Backlog " + f";Delay {CANDLE_GAP};".join([send] * CANDLE_BURSTS), safe="")
     return [action(HTTP, "get", url=f"http://{ip}/cm?cmnd={body}", header="",
                    jsonResultDataVariable="", result_stringify=True, statusCodeVariable="")
             for ip in CANDLE_BLASTERS]
