@@ -384,7 +384,11 @@ Dojour gotchas, learned the hard way:
   own change for two minutes. The
   balance is the sum of `gift_card_moves`; nothing there is ever changed or
   deleted (a trigger refuses it), and a lost card is switched off with its
-  money moved to another card. GoTab can't read the cards: staff ring the
+  money moved to another card. New cards count from No. 1 since the Dec 15
+  2026 launch (Sam: "start going forward with gift card #1"); the thirteen
+  made before it are No. 9001 to 9013 (two raffle prizes still live, eleven
+  test cards switched off;
+  `supabase/migrations/20261215234500_gift_cards_start_at_one.sql`). GoTab can't read the cards: staff ring the
   sale and the payment in GoTab and do the balance on the page. Minnesota
   gift cards can't expire or carry fees. Rules in
   `supabase/migrations/20261118000000_gift_cards.sql`, checks in

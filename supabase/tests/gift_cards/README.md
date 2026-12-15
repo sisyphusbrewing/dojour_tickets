@@ -14,5 +14,10 @@ throwaway Postgres, never on the real database.
     psql -d t -f supabase/migrations/20261118100000_gift_station_new_card.sql
     psql -d t -A -t -f supabase/tests/gift_cards/scenario.sql
 
+The start-at-one file (Dec 15 2026) has its own checks, run on a second
+throwaway database loaded the same way, before that file is loaded:
+
+    psql -d t2 -A -t -v mig=supabase/migrations/20261215234500_gift_cards_start_at_one.sql -f supabase/tests/gift_cards/start_at_one.sql
+
 Every check line should say `ok`. The steps that are meant to be refused say
 how many `ERROR`s to expect just above them.
