@@ -980,14 +980,15 @@ CANDLE_CODES = {True: "0x10ED00FF", False: "0x10ED40BF"}
 
 # Each ON or OFF goes out as CANDLE_BURSTS pulses, CANDLE_GAP tenths of a second apart, so a
 # candle that missed the first one still catches a later one (Sam, Nov 19 2026: "they should
-# probably send the pulse multiple times for each on and for each off"). Four pulses a full
-# second apart since Dec 14 2026 (Sam: "it should turn them on 4 pulses spaced out and then when
-# you turn them off 4 spaced out pulses"; it was three, half a second apart). The blaster spaces
-# them itself (Tasmota Backlog + Delay, in tenths of a second), so a key press is still one
-# quick call to each blaster and the last pulse lands about three seconds later. ON and OFF are
-# separate codes, so a repeat can never flip a candle back.
+# probably send the pulse multiple times for each on and for each off"). Four pulses, two
+# seconds apart, since Dec 14 2026 (Sam: "it should turn them on 4 pulses spaced out and then
+# when you turn them off 4 spaced out pulses", then "slower is probably safer let's do 2 second
+# pauses"; it was three, half a second apart). The blaster spaces them itself (Tasmota Backlog +
+# Delay, in tenths of a second), so a key press is still one quick call to each blaster and the
+# last pulse lands about six seconds later. ON and OFF are separate codes, so a repeat can never
+# flip a candle back.
 CANDLE_BURSTS = 4
-CANDLE_GAP = 10  # tenths of a second between pulses: one second
+CANDLE_GAP = 20  # tenths of a second between pulses: two seconds
 
 
 def candles(on):

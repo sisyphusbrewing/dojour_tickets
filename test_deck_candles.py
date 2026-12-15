@@ -1,6 +1,7 @@
 """Checks the table candles' keys on the deck: every ON and every OFF goes out as four pulses,
-a second apart, to each of the three IR blasters (Sam, Dec 14 2026: "it should turn them on 4
-pulses spaced out and then when you turn them off 4 spaced out pulses")."""
+two seconds apart, to each of the three IR blasters (Sam, Dec 14 2026: "it should turn them on 4
+pulses spaced out and then when you turn them off 4 spaced out pulses", then "let's do 2 second
+pauses")."""
 import os
 import sys
 import unittest
@@ -25,7 +26,7 @@ def commands(on):
 
 
 class CandlePulses(unittest.TestCase):
-    def test_four_pulses_a_second_apart_on_and_off(self):
+    def test_four_pulses_two_seconds_apart_on_and_off(self):
         for on in (True, False):
             sent = commands(on)
             self.assertEqual(len(sent), len(deck.CANDLE_BLASTERS))
@@ -35,7 +36,7 @@ class CandlePulses(unittest.TestCase):
                 pulses = [p for p in parts if p.startswith("IRsend ")]
                 gaps = [p for p in parts if p.startswith("Delay ")]
                 self.assertEqual(len(pulses), 4)
-                self.assertEqual(gaps, ["Delay 10"] * 3)
+                self.assertEqual(gaps, ["Delay 20"] * 3)
                 # pulse, gap, pulse, gap ... never two pulses back to back
                 self.assertEqual(len(parts), 7)
                 for p in pulses:
