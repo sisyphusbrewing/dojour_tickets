@@ -83,6 +83,32 @@ def resolve_year(month: int, day: int, hour: int, minute: int,
     return max(candidates)
 
 
+def use_current_showtimes(tickets: list, showtimes: dict) -> int:
+    """Put each website ticket on its showtime's current day and time. Pure - easy to test.
+
+    An order keeps the showtime's name from the moment it was bought. When a show
+    moves (Sam, Dec 15 2026: Nathan Lund from 7 PM to 5 PM, because the Vikings
+    play at 7), the people who already bought would stay on a "7:00 PM" door list
+    and everyone after them on a second "5:00 PM" one. The ticket is for that
+    showtime whatever it is called now, so read the time from the listing.
+    A showtime that was deleted, has no readable time, or reads as already over
+    is left as the order says. Returns how many tickets moved."""
+    moved = 0
+    for t in tickets:
+        current = showtimes.get(t.get("variant_id"))
+        if not current:
+            continue
+        dt = parse_show_datetime(current.split(" / ")[0].strip())
+        if not dt or is_past_event(dt):
+            continue
+        new_date = format_show_date(dt)
+        if new_date != t.get("show_date"):
+            t["show_date"] = new_date
+            t["_sort_dt"] = dt
+            moved += 1
+    return moved
+
+
 def parse_show_datetime(date_val, order_created_at: datetime | None = None) -> datetime | None:
     """
     Parses various date formats into a timezone-aware datetime in Central Time.
@@ -484,18 +510,23 @@ def get_shopify_access_token() -> str:
     return resp.json().get("access_token")
 
 
-def fetch_current_product_titles(store: str, headers: dict, product_ids) -> dict:
-    """{product_id: current title}. Deleted products are simply missing."""
+def fetch_current_product_titles(store: str, headers: dict, product_ids, showtimes: dict | None = None) -> dict:
+    """{product_id: current title}. Deleted products are simply missing.
+    Pass a dict as `showtimes` and it is filled with {variant_id: the showtime's
+    current name}, read in the same request."""
     titles = {}
     ids = sorted(product_ids)
     for i in range(0, len(ids), 250):
         batch = ",".join(str(x) for x in ids[i:i + 250])
         try:
             resp = requests.get(f"https://{store}/admin/api/2024-01/products.json"
-                                f"?ids={batch}&fields=id,title&limit=250", headers=headers, timeout=25)
+                                f"?ids={batch}&fields=id,title,variants&limit=250", headers=headers, timeout=25)
             resp.raise_for_status()
             for prod in resp.json().get("products", []):
                 titles[prod["id"]] = prod.get("title") or ""
+                if showtimes is not None:
+                    for v in prod.get("variants") or []:
+                        showtimes[v.get("id")] = v.get("title") or ""
         except Exception as e:
             print(f"Notice: could not look up current product titles ({e}); using order titles.")
     return titles
@@ -653,11 +684,16 @@ def fetch_shopify_tickets() -> list:
     # An order keeps the product title from the moment it was bought, so renaming a
     # show ("Advice Column" -> "Advice Column - Spooky Edition") split one night into
     # two shows. Use each product's current title so every order lands on one show.
-    current_titles = fetch_current_product_titles(store, headers, product_ids)
+    current_showtimes = {}
+    current_titles = fetch_current_product_titles(store, headers, product_ids, current_showtimes)
     for t in shopify_tickets:
         current = clean_show_title(current_titles.get(t.pop("_product_id", None)) or "")
         if current:
             t["show_title"] = current
+    # The same goes for a showtime that moved to a new time or day.
+    moved = use_current_showtimes(shopify_tickets, current_showtimes)
+    if moved:
+        print(f"Moved {moved} ticket lines to their showtime's new day or time.")
 
     print(f"Scanned {orders_seen} Shopify orders from the last {lookback_days} days.")
     print(f"Retrieved {len(shopify_tickets)} upcoming tickets from Shopify.")
