@@ -344,6 +344,12 @@ Dojour gotchas, learned the hard way:
   the workflow and post the picture as a story through Metricool. No list, or
   no showcase on the calendar that day, means no story. Checks:
   `test_mic_story.py`.
+- **Show clips end on the Sisyphus tag** (Sam, Dec 14 2026: "maybe a fun
+  Sisyphus animation at the end"). `social/clip-outro/outro.js` draws it: the
+  logo's tilted band is the hill, the boulder rolls down on its own, the little
+  man pushes it back up. Two finished 4-second files sit beside it (wide
+  1920x1080 and reel 1080x1920); a clip cut from the show cameras gets one
+  joined on the end.
 - **Reorder buttons** sit at the top of `supplies/` (Sam, Nov 17 2026: "it
   would be nice to have buttons to order stuff like that, Pretzels"). Each is
   the usual order email to one vendor (pretzels Von Hanson's, jerky Ye Olde
