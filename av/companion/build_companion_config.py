@@ -85,6 +85,12 @@ TAPROOM_BULBS = {
     "Pinball 1": ("H14C0", "02:A7:7C:E8:B1:3C:34:64"),
     "Pinball 2": ("H14C0", "04:49:7C:E8:B1:3C:07:4C"),
     "Shuffleboard 3": ("H14C0", "04:01:7C:E8:B1:20:A8:70"),
+    # Four more (Sam, Dec 14 2026: "The new taproom and booth lights will be part of the front
+    # lighting scheme"). The table's name skips 4 and 5 because that is what Sam called it.
+    "Taproom table 6": ("H14C0", "02:ED:7C:E8:B1:26:F3:AC"),
+    "Hallway Booth": ("H14C0", "04:85:7C:E8:B1:25:70:B8"),
+    "Middle Booth": ("H14C0", "02:FD:68:EE:8F:12:52:6C"),
+    "Window Booth": ("H14C0", "02:EB:68:EE:8F:14:C6:68"),
 }
 # The taproom look (Sam, Nov 19 2026). Blue is our color and the room already has blue LEDs, so
 # the bulbs are warm against it: Bar 1-4 "a dim like edison bulb light" (the bulbs' white stops at
@@ -114,6 +120,10 @@ TAPROOM_LOOK = {
     **{f"Taproom table {n}": (70, {"rgb": 0xFF9E4F}) for n in range(1, 4)},
     **{f"Pinball {n}": (35, {"rgb": EDISON}) for n in range(1, 3)},
     "Shuffleboard 3": (55, {"rgb": EDISON}),  # Sam, Nov 20 2026: "let's have that match the rest"
+    # Added Dec 14 2026. Table 6 matches the other tables. The booths are tables people sit at, so
+    # they get the tables' soft amber too; that one is our pick until Sam says otherwise.
+    "Taproom table 6": (70, {"rgb": 0xFF9E4F}),
+    **{f"{spot} Booth": (70, {"rgb": 0xFF9E4F}) for spot in ("Hallway", "Middle", "Window")},
 }
 # The green room, the comics' room backstage (Sam put Govee lights in on Dec 1 2026: "Govee
 # lights are all in the green room" and "Let's come up with a variety of scenes"). Five bulbs
