@@ -29,6 +29,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      # This repo and its Actions logs are public. Hide the customer's address in
+      # the log before any later step can show it (read from the event file so
+      # this step doesn't print it either).
+      - name: Keep the address out of the log
+        run: echo "::add-mask::$(jq -r '.inputs.to' "$GITHUB_EVENT_PATH")"
       - name: Send
         env:
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
