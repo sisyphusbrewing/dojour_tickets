@@ -12,6 +12,7 @@ throwaway Postgres, never on the real database.
     psql -d t -f supabase/migrations/20261118000000_gift_cards.sql
     psql -d t -f supabase/migrations/20261118010000_gift_staff_load.sql
     psql -d t -f supabase/migrations/20261118100000_gift_station_new_card.sql
+    psql -d t -f supabase/migrations/20261216040000_gift_card_printed_number.sql
     psql -d t -A -t -f supabase/tests/gift_cards/scenario.sql
 
 The start-at-one file (Dec 15 2026) has its own checks, run on a second

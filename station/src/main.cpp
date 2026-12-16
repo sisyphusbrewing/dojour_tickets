@@ -3,7 +3,8 @@
 // can type the amount in and hit add and write the card right there").
 //
 // What it does:
-//   New card     tap New card, type the amount, set a blank card on the
+//   New card     tap New card, type the amount, type the number printed on
+//                the card (or say it has none), set the blank card on the
 //                boulder. The station makes the card in the database, writes
 //                its link on the card, reads it back, locks it, and puts the
 //                money on. Then: "Ring $25 on the Gift card item in GoTab."
@@ -26,7 +27,7 @@
 #include "supa.h"
 
 // ---------- what the screen is doing ----------
-enum Screen { S_SIGNIN, S_HOME, S_AMOUNT, S_WAIT_BLANK, S_CARD, S_DONE, S_MSG };
+enum Screen { S_SIGNIN, S_HOME, S_AMOUNT, S_NUMBER, S_WAIT_BLANK, S_CARD, S_DONE, S_MSG };
 enum Mode { M_NEW, M_ADD, M_TAKE };
 
 static Screen screen = S_HOME;
@@ -44,6 +45,10 @@ static bool cardActive = true;
 // A new card being made: the database row exists once newCode is set.
 static String newCode;
 static int newNumber = 0;
+// The number printed on the front of the blank in the bartender's hand (Sam,
+// Dec 15 2026: "we should put that on the front going forward"). 0 means the
+// card has no number printed on it and gets the next free one.
+static long printedNumber = 0;
 static uint8_t newUid[7];
 static uint8_t newUidLen = 0;
 
@@ -52,13 +57,14 @@ static uint32_t undoUntil = 0;
 
 // LVGL calls back in the middle of drawing, so buttons only leave a note here
 // and loop() acts on it.
-enum Act { A_NONE, A_NEW, A_ADD, A_TAKE, A_HOME, A_CONFIRM, A_UNDO, A_SIGNIN, A_KEY, A_QUICK };
+enum Act { A_NONE, A_NEW, A_ADD, A_TAKE, A_HOME, A_CONFIRM, A_UNDO, A_SIGNIN, A_KEY, A_QUICK, A_NUMBER_OK, A_NO_NUMBER };
 static volatile Act act = A_NONE;
 static intptr_t actArg = 0;
 
 // Signing in.
 static lv_obj_t *taUser = nullptr, *taPass = nullptr;
 static lv_obj_t *amountLabel = nullptr;
+static lv_obj_t *numberLabel = nullptr;
 static lv_obj_t *signinStatus = nullptr;   // the "Wifi ... Card reader ..." line on the sign-in screen
 static String signinErr;
 
@@ -133,7 +139,7 @@ static void show_home() {
         &lv_font_montserrat_48, LV_ALIGN_CENTER, 0, -40);
   label(s, "to see what's on it", &lv_font_montserrat_28, LV_ALIGN_CENTER, 0, 30);
   button(s, "New card", A_NEW, SLATE, 340, 90, LV_ALIGN_BOTTOM_MID, 0, -36);
-  newCode = ""; newNumber = 0; newUidLen = 0;
+  newCode = ""; newNumber = 0; newUidLen = 0; printedNumber = 0;
   fx_idle();
   show(s, S_HOME);
 }
@@ -192,13 +198,51 @@ static void show_amount(Mode m) {
   show(s, S_AMOUNT);
 }
 
+// New card, second question: which number is printed on it? The database
+// makes exactly that card, so the number on the front is the number in the
+// system. A card with no number printed (the first sheets, Dec 15 2026) takes
+// the next free number, as every card did before.
+static void update_number() {
+  if (numberLabel) lv_label_set_text(numberLabel, printedNumber > 0 ? ("#" + String(printedNumber)).c_str() : "#");
+}
+
+static void show_number() {
+  printedNumber = 0;
+  lv_obj_t *s = new_screen();
+  label(s, "What number is printed\non the card?", &lv_font_montserrat_28, LV_ALIGN_TOP_LEFT, 30, 24);
+  numberLabel = label(s, "#", &lv_font_montserrat_48, LV_ALIGN_TOP_LEFT, 30, 110);
+  label(s, money(cents) + " goes on it", &lv_font_montserrat_20, LV_ALIGN_TOP_LEFT, 30, 190);
+  button(s, "No number on it", A_NO_NUMBER, SLATE, 352, 64, LV_ALIGN_TOP_LEFT, 30, 256);
+
+  static const char *keys[] = {"1", "2", "3", "\n", "4", "5", "6", "\n", "7", "8", "9", "\n", " ", "0", LV_SYMBOL_BACKSPACE, ""};
+  lv_obj_t *pad = lv_btnmatrix_create(s);
+  lv_btnmatrix_set_map(pad, keys);
+  lv_obj_set_size(pad, 360, 330);
+  lv_obj_align(pad, LV_ALIGN_TOP_RIGHT, -20, 20);
+  lv_obj_set_style_text_font(pad, &lv_font_montserrat_36, 0);
+  lv_obj_add_event_cb(pad, [](lv_event_t *e) {
+    lv_obj_t *o = lv_event_get_target(e);
+    const char *t = lv_btnmatrix_get_btn_text(o, lv_btnmatrix_get_selected_btn(o));
+    if (!t || t[0] == ' ') return;
+    touchedAt = millis();
+    if (!strcmp(t, LV_SYMBOL_BACKSPACE)) printedNumber /= 10;
+    else if (printedNumber < 10000) printedNumber = printedNumber * 10 + atoi(t);   // the database takes 1 to 99999
+    update_number();
+  }, LV_EVENT_VALUE_CHANGED, nullptr);
+
+  button(s, "Cancel", A_HOME, lv_color_hex(0x555050), 200, 84, LV_ALIGN_BOTTOM_LEFT, 30, -24);
+  button(s, "Next", A_NUMBER_OK, GOOD, 360, 84, LV_ALIGN_BOTTOM_RIGHT, -20, -24);
+  show(s, S_NUMBER);
+}
+
 static void show_wait_blank(const String &note = "") {
   lv_obj_t *s = new_screen();
   if (note.length()) {
     lv_obj_t *n = label(s, note, &lv_font_montserrat_28, LV_ALIGN_BOTTOM_MID, 0, -140);
     lv_obj_set_style_text_color(n, lv_color_hex(0xFF8A80), 0);
   }
-  label(s, money(cents) + " on a new card", &lv_font_montserrat_28, LV_ALIGN_TOP_MID, 0, 30);
+  label(s, money(cents) + (printedNumber > 0 ? " on new card #" + String(printedNumber) : String(" on a new card")),
+        &lv_font_montserrat_28, LV_ALIGN_TOP_MID, 0, 30);
   label(s, "Set a blank card\non the boulder", &lv_font_montserrat_48, LV_ALIGN_CENTER, 0, -20);
   button(s, "Cancel", A_HOME, lv_color_hex(0x555050), 260, 84, LV_ALIGN_BOTTOM_MID, 0, -36);
   show(s, S_WAIT_BLANK);
@@ -317,6 +361,7 @@ static void make_card(const Tag &t) {
   if (!newCode.length()) {
     busy("Making a new card...");
     JsonDocument a, r;
+    if (printedNumber > 0) a["p_number"] = printedNumber;   // none printed: the database picks the next free one
     if (!supa_rpc("gift_card_new", a, r, err)) { show_msg(err); return; }
     newCode = (const char *)(r["code"] | "");
     newNumber = r["number"] | 0;
@@ -351,11 +396,7 @@ static void confirm_amount() {
   String err;
   if (mode == M_NEW) {
     if (cents > 50000) { show_msg("At most $500 at a time."); return; }
-    // The blank may already be sitting on the boulder.
-    if (newUidLen && reader_still_there()) {
-      Tag t; memcpy(t.uid, newUid, newUidLen); t.uidLen = newUidLen; t.kind = TAG_BLANK;
-      make_card(t);
-    } else show_wait_blank();
+    show_number();   // next: which number is printed on it
     return;
   }
   if (mode == M_TAKE && cents > cardBalance) {
@@ -371,6 +412,15 @@ static void confirm_amount() {
   else
     show_done(money(c) + " off. " + money(cardBalance) + " left on card #" + String(cardNumber),
               "Now close the tab in GoTab with the \"Gift card\" payment for " + money(c) + ".");
+}
+
+// The amount and the card's number are both known: write the card. The blank
+// may already be sitting on the boulder.
+static void start_new_card() {
+  if (newUidLen && reader_still_there()) {
+    Tag t; memcpy(t.uid, newUid, newUidLen); t.uidLen = newUidLen; t.kind = TAG_BLANK;
+    make_card(t);
+  } else show_wait_blank();
 }
 
 static void undo() {
@@ -465,6 +515,8 @@ void loop() {
     case A_HOME: show_home(); break;
     case A_QUICK: cents = actArg; update_amount(); break;
     case A_CONFIRM: confirm_amount(); break;
+    case A_NUMBER_OK: if (screen == S_NUMBER && printedNumber > 0) start_new_card(); break;
+    case A_NO_NUMBER: if (screen == S_NUMBER) { printedNumber = 0; start_new_card(); } break;
     case A_UNDO: undo(); break;
     case A_SIGNIN: {
       String u = lv_textarea_get_text(taUser), p = lv_textarea_get_text(taPass);
@@ -511,9 +563,9 @@ void loop() {
     paint_status();
   }
 
-  // Watch the reader, except while signing in or typing an amount.
+  // Watch the reader, except while signing in or typing an amount or a card number.
   static uint32_t lastPoll = 0;
-  if (readerOk && screen != S_SIGNIN && screen != S_AMOUNT && millis() - lastPoll > 150) {
+  if (readerOk && screen != S_SIGNIN && screen != S_AMOUNT && screen != S_NUMBER && millis() - lastPoll > 150) {
     lastPoll = millis();
     Tag t;
     // A read that failed part way is tried again by itself about a second
@@ -539,7 +591,7 @@ void loop() {
   }
 
   // Left alone: go back home.
-  if ((screen == S_CARD || screen == S_DONE || screen == S_MSG || screen == S_AMOUNT || screen == S_WAIT_BLANK) &&
+  if ((screen == S_CARD || screen == S_DONE || screen == S_MSG || screen == S_AMOUNT || screen == S_NUMBER || screen == S_WAIT_BLANK) &&
       millis() - touchedAt > IDLE_BACK_MS) show_home();
   // A database answer said we're signed out.
   if (screen != S_SIGNIN && !supa_signed_in()) show_signin();
