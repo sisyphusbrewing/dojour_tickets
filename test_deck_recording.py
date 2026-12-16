@@ -74,8 +74,10 @@ class StartingTheRecording(unittest.TestCase):
 
     def test_the_other_looks_only_stop_the_recording(self):
         for col in (0, 1):   # DAYTIME, PRE-SHOW
-            normal, recording_started_by_hand = presses(control(deck.PAGE_HOME, 0, col))
-            self.assertEqual(obs(normal), [("recording", {"action": "stop"})])
+            # PRE-SHOW has two more choices (music faded out, Dec 15 2026): the odd ones are
+            # the normal press, the even ones a recording started by hand.
+            for normal in presses(control(deck.PAGE_HOME, 0, col))[0::2]:
+                self.assertEqual(obs(normal), [("recording", {"action": "stop"})])
         (all_off,) = presses(control(deck.PAGE_HOME, 0, 3))
         self.assertEqual(obs(all_off), [("recording", {"action": "stop"})])
 
@@ -127,11 +129,14 @@ class StartRecordingKey(unittest.TestCase):
     def test_daytime_and_pre_show_leave_a_hand_started_recording_running(self):
         for col in (0, 1):
             key = control(deck.PAGE_HOME, 0, col)
-            normal, by_hand = presses(key)
+            choices = presses(key)
             self.assertIn("rec_hand", key["options"]["stepExpression"])
-            self.assertEqual(obs(by_hand), [])
-            # Apart from the recording, the look does exactly what it always does.
-            self.assertEqual([a for a in normal if a[0] != deck.OBS], by_hand)
+            # PRE-SHOW has two more choices (music faded out, Dec 15 2026): each pair is the
+            # normal press, then the same press with a recording started by hand.
+            for normal, by_hand in zip(choices[0::2], choices[1::2]):
+                self.assertEqual(obs(by_hand), [])
+                # Apart from the recording, the look does exactly what it always does.
+                self.assertEqual([a for a in normal if a[0] != deck.OBS], by_hand)
 
     def test_every_action_on_the_look_keys_has_its_own_id(self):
         for col in (0, 1):

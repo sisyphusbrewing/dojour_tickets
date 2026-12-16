@@ -1320,6 +1320,36 @@ def play_pause():
     return [media_key(MEDIA_PLAY_PAUSE), music_unmute()]
 
 
+# PRE-SHOW makes sure there is music (Sam, Dec 15 2026: "As part of the preshow on the stream
+# deck it should make sure music is playing"). The office PC runs its own local file,
+# av/music/start-music.ps1: sound output back on the mixer, Spotify opened if it was closed
+# and told to play if it was paused. It is a real "play", not the play/pause key, so a second
+# press of PRE-SHOW never pauses the music. The deck then un-mutes MUSIC on the mixer.
+START_MUSIC = r"C:\Users\Sam\sisyphus-av\music\start-music.ps1"
+
+
+def music_start():
+    command = f'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{START_MUSIC}"'
+    return [action(INTERNAL, "exec", path=f'start "" /min {command}', cwd="", timeout=5000, targetVariable=""),
+            music_unmute()]
+
+
+def preshow_key(text, look, look_actions, lit):
+    """PRE-SHOW: music first, then the look. Four choices, because two things can be true when
+    it is pressed: a recording was started by hand (leave it running), and the music is still
+    faded out from a show that never got END SHOW (fade it back; un-muting alone would leave
+    silence). `look_actions` builds the look afresh for each choice: every action needs its own id."""
+    def choice(keep_recording, music_is_out):
+        actions = look_actions()
+        if keep_recording:
+            actions = without_record_stop(actions)
+        return music_start() + (music_bring_back() if music_is_out else []) + actions
+    return button(text, bgcolor=GREY,
+                  steps=[choice(False, False), choice(True, False), choice(False, True), choice(True, True)],
+                  step_expression=f"({REC_BY_HAND} ? 2 : 1) + ({MUSIC_OUT} ? 2 : 0)",
+                  feedbacks=[when(look_is(look), bgcolor=lit, color=WHITE, text=f"{text}\\non now")])
+
+
 # Music follows the show (Sam, Nov 13 2026: "the music didn't automatically turn down when I
 # hit start show"). START SHOW fades the MUSIC channel out on the mixer and END SHOW fades it
 # back to where it was. It is done on the mixer, not by pausing Spotify, because the deck can
@@ -1437,7 +1467,8 @@ def home_page():
             # DAYTIME and PRE-SHOW also set the barrel room and the check-in table.
             # PRE-SHOW also warms up the green room. Only this key does: END SHOW brings the
             # pre-show look back too, and that must not change the scene the comics picked.
-            (0, 1): look_key("PRE-SHOW", "pre", look_preshow() + green_room("warm") + side_rooms("pre"), 0x8A6400, keeps_hand_recording=True),
+            # PRE-SHOW also makes sure music is playing (Sam, Dec 15 2026).
+            (0, 1): preshow_key("PRE-SHOW", "pre", lambda: look_preshow() + green_room("warm") + side_rooms("pre"), 0x8A6400),
             # If the show look is already on (the deck restarted mid-show), a tap only opens
             # the SHOW screen; it does not run the look again. The music fades out with the
             # lights, unless it was already faded out by hand (third choice).
