@@ -5,3 +5,6 @@
 #pragma once
 #define WIFI_SSID "club wifi name"
 #define WIFI_PASS "club wifi password"
+// Optional: a password for loading new software over the wifi (Dec 15 2026).
+// Leave it out and the station only takes software by USB cable.
+// #define OTA_PASS "a long random password"

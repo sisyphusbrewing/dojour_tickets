@@ -18,6 +18,7 @@
 // The station signs in with its own staff login, typed once by a manager.
 #include <Arduino.h>
 #include <WiFi.h>
+#include <ArduinoOTA.h>
 #include <lvgl.h>
 #include "board.h"
 #include "config.h"
@@ -479,6 +480,39 @@ static void on_tag(const Tag &t) {
   show_card();
 }
 
+// ---------- new software over the wifi ----------
+// Sam, Dec 15 2026: "Can't we change the software over the network for the
+// boulder?" Until now every change meant carrying a laptop and a USB cable to
+// the bar. With OTA_PASS set in secrets.h the station listens on the club
+// wifi (as "boulder") for new software sent from Sam's Mac with that
+// password; without it this is switched off. It only listens while the home
+// or sign-in screen is up and nobody is touching it, so it can never cut in
+// while a card is being made or money is moving. A load that fails part way
+// leaves the old software running.
+#ifdef OTA_PASS
+static bool otaOn = false;
+static void ota_begin() {
+  ArduinoOTA.setHostname("boulder");
+  ArduinoOTA.setPassword(OTA_PASS);
+  ArduinoOTA.onStart([]() {
+    fx_dark();
+    busy("New software is loading...\nLeave the station alone for a minute.");
+    lv_timer_handler();
+    Serial.println("update: started");
+  });
+  ArduinoOTA.onEnd([]() { Serial.println("update: done, restarting"); });
+  ArduinoOTA.onError([](ota_error_t e) {
+    Serial.print("update: failed, code ");
+    Serial.println((int)e);
+    fx_idle();
+    if (supa_signed_in()) show_home(); else show_signin();
+  });
+  ArduinoOTA.begin();
+  otaOn = true;
+  Serial.println("update: listening on the wifi");
+}
+#endif
+
 // ---------- start ----------
 void setup() {
   Serial.begin(115200);
@@ -543,6 +577,12 @@ void loop() {
       if (screen == S_HOME) show_home();
     }
   }
+#ifdef OTA_PASS
+  // New software over the wifi: start listening once the wifi is up, and
+  // only answer while the station is quiet.
+  if (!otaOn && wifi_up()) ota_begin();
+  if (otaOn && quiet && lv_disp_get_inactive_time(NULL) > 3000) ArduinoOTA.handle();
+#endif
   // Every five seconds: one line of counts in the start-up messages, and a
   // check that the reader still answers. If it has gone quiet (a wire came
   // loose), say so on the home screen and go back to looking for it.
