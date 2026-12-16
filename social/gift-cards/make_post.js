@@ -7,14 +7,15 @@ const { W, H, FONTS } = require(R + 'lib');
 const { list } = require(R + 'designs');
 const story = process.argv[3] === 'story';
 const sign = process.argv[3] === 'sign';
-const PW = 1080, PH = story ? 1920 : sign ? 1398 : 1350;   // 1398 = letter paper's shape at this width
+const product = process.argv[3] === 'product';   // square picture for the website listing: the four cards, no words
+const PW = 1080, PH = story ? 1920 : sign ? 1398 : product ? 1080 : 1350;   // 1398 = letter paper's shape at this width
 const svg = fn => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:100%">${fn(null)}</svg>`;
 const by = k => list.find(d => d[0] === k)[2];
 // two rows of two, each card a little crooked, as if dealt onto a table
 const cw = 452, ch = cw * H / W;
 const deal = [['paperback', -238, 0, -5], ['money', 238, 22, 4], ['wrapped', -232, 318, 3.5], ['classic', 240, 334, -4.5]];
 const cards = deal.map(([k, x, y, a]) => `<div class="card" style="left:${x - cw / 2}px;top:${y}px;transform:rotate(${a}deg)">${svg(by(k))}</div>`).join('');
-const top = story ? 300 : sign ? 96 : 70;
+const top = story ? 300 : sign ? 96 : product ? -108 : 70;
 const html = `<!doctype html><html><head><meta charset="utf-8">${FONTS}<style>
 *{margin:0;box-sizing:border-box}body{width:${PW}px;height:${PH}px;background:#f5f0e3;position:relative;overflow:hidden;font-family:Montserrat}
 .frame{position:absolute;inset:${sign ? 44 : 26}px;border:3px solid #393637}.frame:after{content:"";position:absolute;inset:7px;border:1.5px solid #4b6c86}
@@ -29,7 +30,7 @@ h1{position:absolute;left:0;right:0;top:${top}px;text-align:center;font-family:'
 .offer b{color:#4b6c86;font-weight:800}
 .small{margin-top:18px;font-weight:600;font-size:21px;letter-spacing:4px;color:#918f90}
 </style></head><body><div class="frame"></div>
-<h1>Pick a card.</h1><div class="sub">Any card. They all buy beer.</div>
+${product ? '<style>h1,.sub,.foot{display:none}</style>' : ''}<h1>Pick a card.</h1><div class="sub">Any card. They all buy beer.</div>
 <div class="fan">${cards}</div>
 <div class="foot"><div class="rule"><i></i>SISYPHUS GIFT CARDS<i></i></div>
 <div class="offer">New at the bar. Buy <b>$50</b> in person,<br>get <b>2 beer tokens</b> on us.</div>
