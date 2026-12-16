@@ -397,6 +397,12 @@ Dojour gotchas, learned the hard way:
   PN532 reader (wired in serial mode; on I2C it clashes with the board's own
   chip) that makes a new card from a blank in one go (`gift_card_new()`,
   write, read back, lock, load) and does Add and Take off for any card.
+  The number printed on a card's front is the card's number (Sam, Dec 15
+  2026: "we should put that on the front going forward"): the station asks
+  for it and `gift_card_new(number)` makes exactly that card, refusing a
+  number already used; a card with none printed gets the lowest free number.
+  Printed numbers start at 101. Rule in
+  `supabase/migrations/20261216040000_gift_card_printed_number.sql`.
   PlatformIO; the club wifi goes in a gitignored `secrets.h`, and the
   station signs in with its own staff login typed on the screen.
 - **`night/`** is "Your night", the guest's page, and the first piece of our

@@ -132,4 +132,29 @@ select case when (n->>'number')::int = 4 and n->>'code' ~ '^[a-f0-9]{32}$'
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', false);
 \echo 'expect 1 ERROR: the door login cannot make a card'
 select gift_card_new();
+
+-- The number printed on the card (20261216040000_gift_card_printed_number.sql;
+-- Sam, Dec 15 2026: "we should put that on the front going forward").
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+select case when (gift_card_new(101)->>'number')::int = 101 then 'ok' else 'FAIL' end || ' staff make the card printed #101';
+\echo 'expect 3 ERRORs: #101 is already made, 0 is not a card number, 9000 up is the before-launch block'
+select gift_card_new(101);
+select gift_card_new(0);
+select gift_card_new(9000);
+select case when (gift_card_new()->>'number')::int = 5 then 'ok' else 'FAIL' end || ' a card with no printed number is #5, not #102';
+select case when (gift_card_new(6)->>'number')::int = 6 then 'ok' else 'FAIL' end || ' a low printed number that is free works too';
+select case when (gift_card_new()->>'number')::int = 7 then 'ok' else 'FAIL' end || ' and the next unnumbered card steps over it to #7';
+select case when (gift_card_load((select gift_card_find(101)), 50, 'New card at the Boulder')->>'balance')::numeric = 50
+  then 'ok' else 'FAIL' end || ' card #101 takes $50 like any other';
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', false);
+\echo 'expect 1 ERROR: the door login cannot make a numbered card either'
+select gift_card_new(200);
+reset role;
+
+-- A manager's batch counts up underneath the printed numbers too.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select case when gift_cards_make(2) = 2 then 'ok' else 'FAIL' end || ' a manager makes a batch of two';
+select case when gift_card_find(8) is not null and gift_card_find(9) is not null
+  then 'ok' else 'FAIL' end || ' they are #8 and #9, not #102 and #103';
 reset role;
