@@ -428,7 +428,9 @@ Dojour gotchas, learned the hard way:
   2026), 3:15 AM, in `C:\SisyphusBackup\restic` until the PC's 2 TB second
   drive gets a partition (needs one admin click at the PC). The task runs
   `run-backup.ps1`, which pulls `nightly.ps1` and `heartbeat.ps1` from main
-  first. The same snapshots are copied to the NAS each night, and the NAS
+  first. The same snapshots are copied to the NAS each night (found by its
+  name, `sisyphus.lan`, because its address moves; a missing NAS is reported
+  once and then weekly, not daily), and the NAS
   keeps the long history (14 nights, 8 weeks, 12 months); once that copy has
   worked the PC's own store keeps only 3 nights, because it sits on the same
   disk as the videos and that disk filled up on Dec 5 2026. The PC checks in every 10
@@ -472,7 +474,7 @@ Dojour gotchas, learned the hard way:
   `av/recordings/split_and_share.py` (one clip per comic, uploaded to Drive,
   a row each in `recordings`); `recording_mail.py` emails the links at 9 AM.
   Videos stay on Google Drive for two weeks, then the job moves them to the
-  NAS (`\\192.168.86.57\sisyphus\recordings`), copy checked before anything
+  NAS (`\\sisyphus.lan\sisyphus\recordings`), copy checked before anything
   leaves Drive (Sam, Dec 5 2026: "2 weeks on Drive, archive on the NAS"; 60
   days never fit in Drive). The comic's email gives the same date.
   The same job clears the PC a week later: the raw recordings, the clips, and
