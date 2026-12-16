@@ -595,6 +595,15 @@ Dojour gotchas, learned the hard way:
   the Schedule. Nothing is kept on the phone. Rules in
   `supabase/migrations/20261124060000_staff_help.sql`, checks in
   `supabase/tests/staff_help/`.
+- **A comic's own ad pixel** (Sam, Dec 15 2026, for Steve Gillespie's The
+  Dose) goes in as a Shopify custom pixel (admin > Settings > Customer
+  events), never in the theme: theme code can't run on checkout, so it could
+  never report a sale. `pixels/` keeps a copy of each one's code; Shopify
+  can't load it from a file, so paste a change there too. Each reports only
+  its own show (page view, add to cart, checkout, purchase), loads nothing on
+  any other page, and carries a stop date the morning after the last show
+  (Sam: "take Steve's Pixel off of our site after his event is done"). Then
+  delete it in Shopify.
 - The door page (`index.html`) keeps working with no internet (Nov 18 2026):
   it saves tonight's lists on the phone, queues check-ins and sends them when
   the connection is back; `door-sw.js` keeps the page opening offline.
