@@ -62,7 +62,9 @@ MIN_SET = timedelta(seconds=60)       # shorter than this was a mis-press
 # Dec 5 2026 Drive had 19 GB left. recording_mail.py tells comics the same
 # number of days (its KEEP_DAYS), and test_split_and_share keeps the two equal.
 KEEP_DRIVE_DAYS = 14
-NAS_ARCHIVE = r"\\192.168.86.57\sisyphus\recordings"   # NAS_RECORDINGS in recordings.env overrides it
+# By name, not by number: the router moves the NAS's address but keeps this
+# name on it (Dec 15 2026). The saved NAS login on the PC is for this name.
+NAS_ARCHIVE = r"\\sisyphus.lan\sisyphus\recordings"   # NAS_RECORDINGS in recordings.env overrides it
 KEEP_LOCAL_DAYS = 7
 ROOM_TO_SPARE = 5 * 1024 ** 3       # bytes kept free while cutting, for OBS and Windows
 HOME = Path(os.environ.get("USERPROFILE") or Path.home())
