@@ -397,6 +397,12 @@ Dojour gotchas, learned the hard way:
   PN532 reader (wired in serial mode; on I2C it clashes with the board's own
   chip) that makes a new card from a blank in one go (`gift_card_new()`,
   write, read back, lock, load) and does Add and Take off for any card.
+  The number printed on a card's front is the card's number (Sam, Dec 15
+  2026: "we should put that on the front going forward"): the station asks
+  for it and `gift_card_new(number)` makes exactly that card, refusing a
+  number already used; a card with none printed gets the lowest free number.
+  Printed numbers start at 101. Rule in
+  `supabase/migrations/20261216040000_gift_card_printed_number.sql`.
   PlatformIO; the club wifi goes in a gitignored `secrets.h`, and the
   station signs in with its own staff login typed on the screen.
 - **`night/`** is "Your night", the guest's page, and the first piece of our
@@ -428,7 +434,9 @@ Dojour gotchas, learned the hard way:
   2026), 3:15 AM, in `C:\SisyphusBackup\restic` until the PC's 2 TB second
   drive gets a partition (needs one admin click at the PC). The task runs
   `run-backup.ps1`, which pulls `nightly.ps1` and `heartbeat.ps1` from main
-  first. The same snapshots are copied to the NAS each night, and the NAS
+  first. The same snapshots are copied to the NAS each night (found by its
+  name, `sisyphus.lan`, because its address moves; a missing NAS is reported
+  once and then weekly, not daily), and the NAS
   keeps the long history (14 nights, 8 weeks, 12 months); once that copy has
   worked the PC's own store keeps only 3 nights, because it sits on the same
   disk as the videos and that disk filled up on Dec 5 2026. The PC checks in every 10
@@ -472,7 +480,7 @@ Dojour gotchas, learned the hard way:
   `av/recordings/split_and_share.py` (one clip per comic, uploaded to Drive,
   a row each in `recordings`); `recording_mail.py` emails the links at 9 AM.
   Videos stay on Google Drive for two weeks, then the job moves them to the
-  NAS (`\\192.168.86.57\sisyphus\recordings`), copy checked before anything
+  NAS (`\\sisyphus.lan\sisyphus\recordings`), copy checked before anything
   leaves Drive (Sam, Dec 5 2026: "2 weeks on Drive, archive on the NAS"; 60
   days never fit in Drive). The comic's email gives the same date.
   The same job clears the PC a week later: the raw recordings, the clips, and
@@ -593,6 +601,15 @@ Dojour gotchas, learned the hard way:
   the Schedule. Nothing is kept on the phone. Rules in
   `supabase/migrations/20261124060000_staff_help.sql`, checks in
   `supabase/tests/staff_help/`.
+- **A comic's own ad pixel** (Sam, Dec 15 2026, for Steve Gillespie's The
+  Dose) goes in as a Shopify custom pixel (admin > Settings > Customer
+  events), never in the theme: theme code can't run on checkout, so it could
+  never report a sale. `pixels/` keeps a copy of each one's code; Shopify
+  can't load it from a file, so paste a change there too. Each reports only
+  its own show (page view, add to cart, checkout, purchase), loads nothing on
+  any other page, and carries a stop date the morning after the last show
+  (Sam: "take Steve's Pixel off of our site after his event is done"). Then
+  delete it in Shopify.
 - The door page (`index.html`) keeps working with no internet (Nov 18 2026):
   it saves tonight's lists on the phone, queues check-ins and sends them when
   the connection is back; `door-sw.js` keeps the page opening offline.

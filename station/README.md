@@ -4,8 +4,10 @@ The touch screen at the front bar that makes and reads the tap gift cards
 (Sam, Nov 18 2026). It does what `/gift/` does on a staff phone, plus making
 a new card from a blank in one go:
 
-1. **New card**: tap New card, type the amount, set a blank card on the
-   boulder. The station makes the card (`gift_card_new()`), writes its link,
+1. **New card**: tap New card, type the amount, then the number printed on
+   the front of the card ("No number on it" for a card without one, which
+   gets the next free number), and set the blank card on the boulder. The
+   station makes exactly that card (`gift_card_new(number)`), writes its link,
    reads it back, locks it, and puts the money on (`gift_card_load()`). Then
    it says: ring that amount on the "Gift card" item in GoTab.
 2. **Any gift card**: set it on the boulder to see its number and balance,
@@ -143,3 +145,20 @@ How to read the counts:
   it is lifted) gets the same thing done for it: the reader's radio is
   switched off for a moment and on again. "found again after resting the
   radio" on a card's line says that worked.
+
+## New software over the wifi
+
+Sam, Dec 15 2026: "Can't we change the software over the network for the
+boulder?" Yes, once the station carries a build with `OTA_PASS` set in
+`include/secrets.h` (one last load by USB cable). After that, from a computer
+on the club network with that same `secrets.h`:
+
+    pio run -t upload --upload-protocol espota --upload-port boulder.local --upload-flags --auth=<the password>
+
+(or the station's address in place of `boulder.local`). The station only
+listens while its home or sign-in screen is up and nobody has touched it for
+three seconds, so a load can't cut in while a card is being made; the screen
+says "New software is loading..." and it restarts by itself. A load that
+fails part way leaves the old software running. Without `OTA_PASS` the
+station takes software by USB only. The password stays in `secrets.h` on the
+loading computer, never in this repo.
