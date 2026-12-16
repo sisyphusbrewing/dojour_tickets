@@ -563,6 +563,25 @@ Dojour gotchas, learned the hard way:
   `still.ps1 -Cam <name>` (or `-All`) for a picture in
   `sisyphus-av\cams\stills\`, e.g. to check the taproom lights after a look.
   Wyze OG and Pan v4 cameras don't work with it.
+- **PRE-SHOW starts the music** (Sam, Dec 15 2026: "As part of the preshow on
+  the stream deck it should make sure music is playing"). The comedy room's
+  music is Spotify on the office PC, out through Windows' default sound output
+  "OUT 3-4 (BEHRINGER X-AIR)" into the mixer's MUSIC channel. The room went
+  silent three ways in a month: Windows moved the output to a new device (the
+  desk's TESmart switch on Dec 12 2026, the NVIDIA output after a power-off on
+  Nov 30), and on Dec 15 Spotify was playing on another Spotify device ("Web
+  Player (Chrome)"), so nothing left the PC. PRE-SHOW runs the PC's local file
+  `C:\Users\Sam\sisyphus-av\music\start-music.ps1` (kept here as
+  `av/music/start-music.ps1`, with `keep-music-output.ps1` beside it): output
+  back on the mixer, Spotify opened if closed, told to play if paused (a real
+  play, never the play/pause key, so a second press can't pause it), then it
+  listens for sound at the mixer output and, if there is none, picks "This
+  computer" in Spotify's device list, then reopens Spotify once. The deck
+  un-mutes MUSIC and fades it back if it was still out from a show. What it
+  did is in `music\start-music.log` on the PC. The files are copied to the PC
+  by hand (not auto-updated); nothing runs `keep-music-output.ps1` every
+  minute, whatever its header says, unless Sam OKs that task. Checks:
+  `test_deck_music.py`.
 - **Hubspace lights** (Sam, Nov 20 2026): the LED string light over the sink
   area is Hubspace (Home Depot), not Govee, and has no official API. The
   office PC runs `av/hubspace/hubspace.py` (127.0.0.1:8794, started at logon
