@@ -80,11 +80,11 @@ if ((Get-Date).DayOfWeek -eq 'Sunday') {
 # it a folder and a login, "officepc", whose password is kept only in this
 # PC's Windows credential store). restic copies the snapshots across as they
 # are, still encrypted with the same password, so the NAS holds nothing
-# readable. If the NAS is at a new address, put NAS_REPOSITORY=\\<address>\sisyphus\restic
+# readable. To point it somewhere else, put NAS_REPOSITORY=\\<name>\sisyphus\restic
 # in backup.env. Once a copy has worked, a night without one counts as a
 # problem and Sam is told (see below for how often); before that it is only
 # noted in the log.
-$nas = if ($conf.NAS_REPOSITORY) { $conf.NAS_REPOSITORY } else { '\\192.168.86.57\sisyphus\restic' }
+$nas = if ($conf.NAS_REPOSITORY) { $conf.NAS_REPOSITORY } else { '\\sisyphus.lan\sisyphus\restic' }
 $nasWorked = "$state\nas-copy-ok.txt"
 $nasNote = 'no NAS copy'
 $nasProblem = $null
@@ -95,13 +95,23 @@ $nasProblem = $null
 # checks the network card's own number (the MAC), which no other device has.
 # A new NAS would need NAS_MAC=<its number> in backup.env.
 $nasMac = if ($conf.NAS_MAC) { $conf.NAS_MAC } else { '90-09-D0-A7-0C-8F' }
+# The NAS is found by its name, "sisyphus.lan", not by a number (Dec 15 2026).
+# The router gives the NAS whatever address is free and keeps that name
+# pointing at it, so when the address moves (it did twice in Dec 2026, and
+# the saved login stopped working each time) nothing here has to change.
+# Windows keeps a login per exact name, so the saved "officepc" login, this
+# line and the recordings job must all spell it the same way.
 $nasHost = $nas.TrimStart('\').Split('\')[0]
 $nasThere = $false
-if ($nasHost -match '^\d+\.\d+\.\d+\.\d+$') {
-    ping -n 2 -w 1000 $nasHost | Out-Null
-    $seen = Get-NetNeighbor -IPAddress $nasHost -ErrorAction SilentlyContinue | Where-Object { $_.LinkLayerAddress -and $_.State -ne 'Unreachable' }
+$nasIp = $nasHost
+if ($nasHost -notmatch '^\d+\.\d+\.\d+\.\d+$') {
+    $nasIp = Resolve-DnsName $nasHost -Type A -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress } | Select-Object -First 1 -ExpandProperty IPAddress
+}
+if ($nasIp) {
+    ping -n 2 -w 1000 $nasIp | Out-Null
+    $seen = Get-NetNeighbor -IPAddress $nasIp -ErrorAction SilentlyContinue | Where-Object { $_.LinkLayerAddress -and $_.State -ne 'Unreachable' }
     $nasThere = [bool]($seen | Where-Object { ($_.LinkLayerAddress -replace '[^0-9A-Fa-f]', '') -eq ($nasMac -replace '[^0-9A-Fa-f]', '') })
-} else { $nasThere = $true }   # a name, not an address: nothing to compare
+}
 
 if ($nasThere -and (Test-Path (Split-Path $nas -Parent))) {
     $fromLocal = @('--from-repo', $conf.RESTIC_REPOSITORY, '--from-password-file', "$state\restic-pass.txt")
