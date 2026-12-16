@@ -180,5 +180,53 @@ class WholeDeck(unittest.TestCase):
         self.assertEqual(deck.CUSTOM_VARIABLES["music_out"][1], 0)
 
 
+class PreShowStartsTheMusic(unittest.TestCase):
+    """Sam, Dec 15 2026: "As part of the preshow on the stream deck it should make sure
+    music is playing"."""
+
+    def setUp(self):
+        self.key = control(deck.PAGE_HOME, 0, 1)
+        self.plain, self.keep_rec, self.music_out, self.keep_rec_music_out = presses(self.key)
+
+    def starts(self, step):
+        return [opts["path"] for n, opts in step if n == "exec" and "start-music.ps1" in opts["path"]]
+
+    def test_picks_the_right_choice(self):
+        self.assertEqual(self.key["options"]["stepExpression"],
+                         "($(custom:rec_hand) == 1 ? 2 : 1) + ($(custom:music_out) == 1 ? 2 : 0)")
+
+    def test_every_choice_starts_the_music_and_unmutes_it(self):
+        for step in presses(self.key):
+            self.assertEqual(len(self.starts(step)), 1)
+            self.assertEqual(music(step, "mute")[-1]["mute"], "1")   # "1" is un-muted on this mixer
+
+    def test_it_runs_a_local_file_never_a_download(self):
+        path = self.starts(self.plain)[0]
+        self.assertIn('-File "C:\\Users\\Sam\\sisyphus-av\\music\\start-music.ps1"', path)
+        self.assertNotIn("http", path.lower())
+
+    def test_it_never_presses_play_pause(self):
+        # the play/pause key would PAUSE music that is already playing
+        for step in presses(self.key):
+            self.assertFalse([o for n, o in step if n == "exec" and "SendKeys" in o["path"]])
+
+    def test_music_faded_out_is_brought_back_not_remembered(self):
+        for step in (self.music_out, self.keep_rec_music_out):
+            self.assertEqual(len(music(step, "fad_r")), 1)
+            self.assertEqual([int(v) for v in sets(step, "music_out")], [0])
+            self.assertEqual(music(step, "fad_s"), [])
+        for step in (self.plain, self.keep_rec):
+            self.assertEqual(music(step, "fad_r"), [])
+
+    def test_music_comes_first_so_the_lights_hold_nothing_back(self):
+        for step in presses(self.key):
+            self.assertEqual(names(step)[0], "exec")
+
+    def test_the_script_only_ever_says_play(self):
+        script = (Path(__file__).parent / "av/music/start-music.ps1").read_text()
+        self.assertIn("$MEDIA_PLAY = 46", script)
+        self.assertLess(script.index("Tell $window $MEDIA_PLAY"), script.index("$MEDIA_PLAY_PAUSE\n"))
+
+
 if __name__ == "__main__":
     unittest.main()
