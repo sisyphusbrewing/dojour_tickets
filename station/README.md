@@ -145,3 +145,20 @@ How to read the counts:
   it is lifted) gets the same thing done for it: the reader's radio is
   switched off for a moment and on again. "found again after resting the
   radio" on a card's line says that worked.
+
+## New software over the wifi
+
+Sam, Dec 15 2026: "Can't we change the software over the network for the
+boulder?" Yes, once the station carries a build with `OTA_PASS` set in
+`include/secrets.h` (one last load by USB cable). After that, from a computer
+on the club network with that same `secrets.h`:
+
+    pio run -t upload --upload-protocol espota --upload-port boulder.local --upload-flags --auth=<the password>
+
+(or the station's address in place of `boulder.local`). The station only
+listens while its home or sign-in screen is up and nobody has touched it for
+three seconds, so a load can't cut in while a card is being made; the screen
+says "New software is loading..." and it restarts by itself. A load that
+fails part way leaves the old software running. Without `OTA_PASS` the
+station takes software by USB only. The password stays in `secrets.h` on the
+loading computer, never in this repo.
