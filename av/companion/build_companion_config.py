@@ -1657,7 +1657,7 @@ def front_bar_page():
             (0, 0): bar_key("ON", "on", True, 0xB06000),
             (0, 1): bar_key("DIM", "dim", "dim", 0x7A4A10),
             (0, 2): bar_key("OFF", "off", False, 0x555555),
-            (0, 3): button("CLOSE UP\\neverything\\noff", bgcolor=0x7A1C1C,
+            (0, 3): button("CLOSE UP\\nfront\\nlights off", bgcolor=0x7A1C1C,
                            steps=[[go(PAGE_FRONT_CLOSE)], []], step_expression=SHOW_IS_ON_STEP,
                            feedbacks=[when(look_is("show"), bgcolor=DARK, color=WHITE,
                                            text="CLOSE UP\\nnot during\\nthe show")]),
@@ -1665,24 +1665,33 @@ def front_bar_page():
             (1, 1): menu_refresh_key(),
             # Reading only: the same guest count the showroom deck's START SHOW key carries.
             (1, 2): button(FRONT_TONIGHT_TEXT, expression=True, bgcolor=DARK),
-            (2, 1): button("SISYPHUS", bgcolor=BLACK),
-            (2, 2): button("FRONT BAR", bgcolor=BLACK),
+            # The Neo's little screen is the one spot (2, 1); (2, 2) doesn't exist on it, so
+            # the page's name goes here (found when the deck was connected, Dec 13 2026).
+            (2, 1): button("FRONT BAR", bgcolor=BLACK),
         },
     }
 
 
+def front_off():
+    """What the front bar's CLOSE UP turns off: the front bar bulbs and the storage closet.
+    Nothing of the comedy show: not the showroom, the stage, the hallway, the green room, the
+    candles, the recording or the comic's clock (Sam, Dec 16 2026: "The front bar stream deck
+    shouldn't be able to do stuff to the comedy show"). It was the showroom deck's ALL OFF
+    until then, which worked while doors were open. room_look is left alone too."""
+    return taproom(False) + closet("off")
+
+
 def front_close_page():
     """"Are you sure?" for CLOSE UP. NO sits where CLOSE UP was, so a double tap cancels
-    itself. YES is the showroom deck's ALL OFF: every light in the building, the candles, the
-    recording and the comic's clock. If a show started while this page was up, YES only goes
-    back."""
+    itself. YES turns off the front of the house only (front_off). If a show started while
+    this page was up, YES only goes back."""
     return {
         "name": "CLOSE UP?",
         "controls": {
-            (0, 0): button("TURN\\nEVERYTHING\\nOFF?", bgcolor=BLACK),
+            (0, 0): button("TURN\\nTHE FRONT\\nOFF?", bgcolor=BLACK),
             (0, 3): button("NO\\nGO BACK", bgcolor=BACK_GREY, press=[go(PAGE_FRONT)]),
-            (1, 1): button("YES\\nCLOSE UP\\nall off", bgcolor=RED,
-                           steps=[look_off() + [go(PAGE_FRONT)], [go(PAGE_FRONT)]],
+            (1, 1): button("YES\\nCLOSE UP\\nfront off", bgcolor=RED,
+                           steps=[front_off() + [go(PAGE_FRONT)], [go(PAGE_FRONT)]],
                            step_expression=SHOW_IS_ON_STEP),
         },
     }
