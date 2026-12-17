@@ -10,8 +10,12 @@ LINE_ID, ORDER_ID = 111, 999
 # Show dates are always a couple of weeks out, so the 48-hour swap cutoff
 # never trips just because the calendar caught up with a hardcoded date.
 def _show(days, time):
-    d = datetime.now() + timedelta(days=days)
-    return f"{d:%a}, {d:%b} {d.day} • {time}"
+    now = datetime.now()
+    d = now + timedelta(days=days)
+    # A show in another year carries its year, the way the website writes it
+    # ("Fri, Jan 1, 2027"). Without this the test failed every late December.
+    year = f", {d.year}" if d.year != now.year else ""
+    return f"{d:%a}, {d:%b} {d.day}{year} • {time}"
 
 
 OLD_DATE = _show(14, "7:00 PM")
