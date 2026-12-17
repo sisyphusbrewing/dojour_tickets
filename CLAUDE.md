@@ -539,11 +539,15 @@ Dojour gotchas, learned the hard way:
 - **The front bar's own deck** (Sam, Dec 7 2026: "I want to get another
   stream deck for the front bar ... it would just run lights and other basic
   functions for the bar"). A Stream Deck Neo on an Elgato Network Dock (one
-  PoE Ethernet cable, no computer), ordered Dec 7 and not installed yet. It
+  PoE Ethernet cable, no computer), connected in Companion on Dec 13 2026 as
+  "Front bar Neo" and kept to its own two pages. It
   lives on its own page, `front_bar_page()` in `build_companion_config.py`:
   BAR LIGHTS ON, DIM and OFF, PRINT MENUS, REFRESH TV MENU, tonight's guest
-  count, and CLOSE UP (the showroom deck's ALL OFF; it asks first and does
-  nothing during a show). No other key there may touch the showroom. Checks:
+  count, and CLOSE UP (asks first; turns off the front bar bulbs and the
+  storage closet only, `front_off()`). No key there may touch the comedy
+  show: not the showroom, stage, hallway, green room, candles, recording or
+  the comic's clock (Sam, Dec 16 2026: "The front bar stream deck shouldn't
+  be able to do stuff to the comedy show"). Checks:
   `test_deck_front_bar.py`.
 - **`dial/`** is Dial a Mood, the wall dial by the green room door (Sam, Dec
   2 2026: "an old school push button type mood setting thing ... rotary style
