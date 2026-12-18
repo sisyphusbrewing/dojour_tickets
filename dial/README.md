@@ -71,3 +71,20 @@ switch's lugs run the other way round: swap the GND wire and the 4.7k wire.
     pio run -t upload
 
 The office PC's address is in `include/config.h`.
+
+## First load and bench test (learned on the real parts, Dec 17 2026)
+
+- **Clip the antenna on.** The board has none built in. Without the stick-on
+  antenna it joined the wifi slowly and lost a press now and then; with it, it
+  joins at once. The antenna rides inside the back box.
+- **The computer only sees the board with B held.** Hold the tiny B button
+  while plugging the USB-C cable in, let go after two seconds. A cable that
+  only charges shows a red light on the board and nothing on the computer.
+- **The board says what it sees** once a second on the USB cable (115200):
+  `dial: 423 mV, BRIGHT, wifi up, button up`. Each click is about 210 mV
+  above the last one, OFF near 0. Every click reading 0 means the knob's
+  chain is not getting its 3.3 V or a joint is loose.
+- **What the SET light says after a push:** one quick blink and a short high
+  beep is "done". Three slow blinks and a low beep is "nobody answered": the
+  office PC or Companion is off, or the address in `include/config.h` is
+  wrong.
