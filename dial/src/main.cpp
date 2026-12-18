@@ -37,10 +37,12 @@ static bool online() {
 
 // The click the knob is on now: the middle of five readings, so one noisy
 // reading can't pick the mood next door. -1 while between clicks.
+static int last_mv = 0;   // the last reading, kept for the once-a-second line on the USB cable
 static int read_click() {
   int v[5];
   for (int &x : v) { x = analogReadMilliVolts(PIN_DIAL); delay(2); }
   for (int i = 0; i < 5; i++) for (int j = i + 1; j < 5; j++) if (v[j] < v[i]) { int t = v[i]; v[i] = v[j]; v[j] = t; }
+  last_mv = v[2];
   return click_from_mv(v[2]);
 }
 
@@ -84,11 +86,13 @@ static void set_mood(int click) {
   if (!online()) { beep(220, 500); return; }
   bool quiet = trap && show_is_on();       // never a siren backstage mid-show
   if (!press_key(m.row, m.col)) {          // the office PC or Companion is off
+    Serial.println("SET: the office PC did not answer");
     blink(3, 300); beep(220, 500);
     return;
   }
   if (quiet) { blink(2, 120); return; }
   if (trap) { pervert_alert(); return; }
+  Serial.printf("SET: done, pressed %s\n", m.name);
   beep(1568, 70);                          // a small "done"
   blink(1, 90);
 }
@@ -111,6 +115,17 @@ void loop() {
 
   int now = read_click();
   if (now >= 0) click = now;               // between clicks: keep the last good one
+
+  // Once a second, say on the USB cable what the dial sees, so a wiring
+  // mistake can be found from a computer without opening the box (Dec 17
+  // 2026, first bench test). No names or passwords: the wifi is only up/down.
+  static uint32_t said = 0;
+  if (millis() - said > 1000) {
+    said = millis();
+    Serial.printf("dial: %d mV, %s%s, wifi %s, button %s\n", last_mv, now >= 0 ? "" : "between clicks, last ",
+                  MOODS[click].name, WiFi.status() == WL_CONNECTED ? "up" : "down",
+                  digitalRead(PIN_BUTTON) == LOW ? "down" : "up");
+  }
 
   if (digitalRead(PIN_BUTTON) == LOW) {
     delay(30);                             // a real press, not a bounce
