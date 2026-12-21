@@ -547,8 +547,11 @@ Dojour gotchas, learned the hard way:
   storage closet only, `front_off()`). No key there may touch the comedy
   show: not the showroom, stage, hallway, green room, candles, recording or
   the comic's clock (Sam, Dec 16 2026: "The front bar stream deck shouldn't
-  be able to do stuff to the comedy show"). Checks:
-  `test_deck_front_bar.py`.
+  be able to do stuff to the comedy show"). Every deck load gives Companion's
+  pages new ids, which dropped the Neo back onto HOME until Dec 21 2026; the
+  loader (`av/companion/import-config.ps1`, `$lockedSurfaces` at its top) now
+  puts it back on its two pages after each load and fails if that didn't
+  stick. Checks: `test_deck_front_bar.py`.
 - **`dial/`** is Dial a Mood, the wall dial by the green room door (Sam, Dec
   2 2026: "an old school push button type mood setting thing ... rotary style
   would be cool"). A 12-click knob and a SET button on a small ESP32 board
