@@ -2,7 +2,7 @@
 
 Sam, Dec 22 2026: "Can we make an ad for our open mic tomorrow?" Made by ad.js (the
 official logo from kit.json; the wrapping paper stripes are the logo's tilt).
-NOT LAUNCHED until Sam says go.
+Launched Dec 22, see the bottom.
 
 - Image: open-mic-dec22-4x5.jpg (1080x1350). Crop sheet: crop-preview.png. Feed, square
   and story crops keep every word; the 1.91:1 wide crop does not, so no wide placements.
@@ -16,3 +16,10 @@ It's an open mic. We wrapped it anyway. Tonight at 7 in the comedy club, free, R
 Headline: Open mic tonight. 7 PM. Free.
 Description: Sisyphus comedy club, Minneapolis
 CTA: Learn more
+
+## Launched Tue Dec 22 2026, 9:19 AM CT (Sam picked "Run it today, $20" on the card)
+- Account 60311359. Campaign 52648983196486 "Open Mic - Tue Dec 22 - Awareness", reach.
+- Ad set 52648983199886 "Minneapolis 15mi 21-65": $20 lifetime, ends 6:30 PM CT that day.
+  FB feed/story/reels, IG feed/story/reels.
+- Ad 52648983214886 "Open mic - wrapped mic", Advantage+ Creative off. Image at commit 6b38269.
+- The always-on Tuesday hill ad keeps running beside it.
