@@ -316,6 +316,18 @@ Dojour gotchas, learned the hard way:
   staff or manager login), and the address lives in
   `personal_inbox_settings`, never in this repo. Checks:
   `test_personal_inbox.py`.
+- **The ticketing@ box office inbox is read too** (Sam, Dec 23 2026: "Can you
+  help handle the refund process automatically when the replies are coming
+  back", after a snowstorm email told 45 ticket holders to reply for a refund
+  and nobody could see the replies). `ticketing_inbox.py` (workflow "Ticketing
+  inbox", hourly) keeps one row per conversation a customer wrote in, in
+  `ticketing_threads` (service key only): who wrote, the first lines, whether
+  they ask for a refund (`wants_refund`), whose turn it is. Read-only: it
+  never answers, and a refund is still Sam's own click in Shopify. It signs
+  in with the box office mailer's own `SMTP_USER`/`SMTP_PASS` unless
+  `TICKETING_IMAP_PASS` is set. Counts only in the log. To email one show's
+  ticket holders, run "Email a customer" once per address. Checks:
+  `test_ticketing_inbox.py`.
 - **The books are read from Wave** (Sam, Dec 9 2026: "I'm in Wave and I can
   make an app with an api"). `wave_books.py` (workflow "Wave books", daily)
   saves every account's balance for the day in `wave_accounts`; Wave's API
@@ -665,7 +677,7 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    in dry-run mode if it has one, open the page in Playwright on desktop and
    phone width, or query the data that should have changed. Say what you
    checked. "Should work" is not done.
-3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_candles test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock test_sign_handoff test_wave_books test_purchase_receipts test_maintain_shows test_mic_story`
+3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_candles test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock test_sign_handoff test_wave_books test_purchase_receipts test_maintain_shows test_mic_story test_ticketing_inbox`
    (`pip install requests icalendar recurring-ical-events` first).
    They also run on every pull request. Tests must not depend on today's date;
    build show dates relative to now. Never skip or delete a test to go green.
