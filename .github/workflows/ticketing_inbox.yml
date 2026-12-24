@@ -1,0 +1,52 @@
+name: Ticketing inbox
+
+# Reads the ticketing@ box office inbox (read-only) and files each
+# conversation a customer wrote in, marking the ones asking for a refund. See
+# ticketing_inbox.py. (Sam, Dec 23 2026: "Can you help handle the refund
+# process automatically when the replies are coming back")
+#
+# It never answers, moves or marks an email and never makes a refund.
+# Signs in with TICKETING_IMAP_PASS if that secret exists, otherwise with the
+# box office mailer's SMTP_USER / SMTP_PASS (already an app password for
+# ticketing@). This repo's logs are public: the script prints counts only,
+# never names, addresses or subject lines.
+
+on:
+  schedule:
+    # Every hour at :23, 7 AM to 11 PM Central (13:23 to 05:23 UTC in winter;
+    # an hour later by the clock in summer)
+    - cron: '23 0-5,13-23 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "How many days back to read"
+        default: "3"
+      dry_run:
+        description: "Dry run: count what it would file, save nothing"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ticketing-inbox
+  cancel-in-progress: false
+
+jobs:
+  inbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - name: Read ticketing@ and file what customers wrote
+        env:
+          DAYS: ${{ inputs.days || '3' }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          TICKETING_IMAP_PASS: ${{ secrets.TICKETING_IMAP_PASS }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SUPABASE_URL: "https://idsdwkubqnavkazlteis.supabase.co"
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python ticketing_inbox.py
