@@ -1169,13 +1169,18 @@ def stage_keys():
 # together (Sam, Nov 2 2026), remembers itself in room_look so its key can light up, and
 # starts or stops the recording: recording runs while the SHOW look is on and at no other time.
 # --------------------------------------------------------------------------
-# The OBSBOT Tail 2 stage camera. It came back from the Nov 30 2026 power cut at .27
-# (it was .31). Its address moves until the router gives it a fixed one.
-CAMERA_URL = "http://192.168.86.27/camera/sdk"
+# The OBSBOT Tail 2 stage camera. Its address moves at every power cut until the router
+# gives it a fixed one: .31, then .27 after the Nov 30 2026 power cut, then .68 after the
+# Dec 25 2026 one (the breaker was off for the taproom's new dimmers). That time it also
+# came back aimed at the ceiling, and START SHOW's preset call was still going to the old
+# address, so the show would have recorded the ceiling. Checked by picture and by serial
+# number (av/showcam/showcam.py find) on Dec 25. Reserve the address on the router.
+CAMERA_URL = "http://192.168.86.68/camera/sdk"
 # The second OBSBOT Tail 2, the crowd camera behind the stage (it arrived Nov 30 2026).
-# On the network since Dec 1 2026 at .76, with its crowd shot saved as its preset 1, so
-# START SHOW aims it too. Like the stage camera, its address can move until the router pins it.
-CROWD_CAMERA_URL = "http://192.168.86.76/camera/sdk"
+# Its crowd shot is saved as its preset 1, so START SHOW aims it too. At .76 from Dec 1
+# 2026, at .70 since the Dec 25 2026 power cut. Like the stage camera, its address can
+# move until the router pins it.
+CROWD_CAMERA_URL = "http://192.168.86.70/camera/sdk"
 
 
 # The one OBS scene a show is recorded on: both cameras, and the only scene with the room's

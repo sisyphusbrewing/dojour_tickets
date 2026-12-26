@@ -16977,7 +16977,7 @@
                       "definitionId": "put",
                       "options": {
                         "url": {
-                          "value": "http://192.168.86.27/camera/sdk/ptz/preset",
+                          "value": "http://192.168.86.68/camera/sdk/ptz/preset",
                           "isExpression": false
                         },
                         "body": {
@@ -17014,7 +17014,7 @@
                       "definitionId": "put",
                       "options": {
                         "url": {
-                          "value": "http://192.168.86.76/camera/sdk/ptz/preset",
+                          "value": "http://192.168.86.70/camera/sdk/ptz/preset",
                           "isExpression": false
                         },
                         "body": {
@@ -17940,7 +17940,7 @@
                       "definitionId": "put",
                       "options": {
                         "url": {
-                          "value": "http://192.168.86.27/camera/sdk/ptz/preset",
+                          "value": "http://192.168.86.68/camera/sdk/ptz/preset",
                           "isExpression": false
                         },
                         "body": {
@@ -17977,7 +17977,7 @@
                       "definitionId": "put",
                       "options": {
                         "url": {
-                          "value": "http://192.168.86.76/camera/sdk/ptz/preset",
+                          "value": "http://192.168.86.70/camera/sdk/ptz/preset",
                           "isExpression": false
                         },
                         "body": {
@@ -20305,7 +20305,7 @@
                       "definitionId": "put",
                       "options": {
                         "url": {
-                          "value": "http://192.168.86.27/camera/sdk/ptz/preset",
+                          "value": "http://192.168.86.68/camera/sdk/ptz/preset",
                           "isExpression": false
                         },
                         "body": {
@@ -20342,7 +20342,7 @@
                       "definitionId": "put",
                       "options": {
                         "url": {
-                          "value": "http://192.168.86.76/camera/sdk/ptz/preset",
+                          "value": "http://192.168.86.70/camera/sdk/ptz/preset",
                           "isExpression": false
                         },
                         "body": {
@@ -22214,7 +22214,7 @@
                       "definitionId": "put",
                       "options": {
                         "url": {
-                          "value": "http://192.168.86.27/camera/sdk/ptz/preset",
+                          "value": "http://192.168.86.68/camera/sdk/ptz/preset",
                           "isExpression": false
                         },
                         "body": {
@@ -22251,7 +22251,7 @@
                       "definitionId": "put",
                       "options": {
                         "url": {
-                          "value": "http://192.168.86.76/camera/sdk/ptz/preset",
+                          "value": "http://192.168.86.70/camera/sdk/ptz/preset",
                           "isExpression": false
                         },
                         "body": {
