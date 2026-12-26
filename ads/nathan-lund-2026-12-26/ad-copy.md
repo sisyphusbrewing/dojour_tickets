@@ -23,3 +23,16 @@ CTA: Buy tickets
 Line A (recommended): The Vikings play at 7, so we moved Nathan Lund to 5. Comedy first, then the game goes on the big screen and Nathan calls the whole thing as John Madden. Tonight at our comedy club.
 Line B: Tonight you get an hour of Nathan Lund, and then a full Vikings game of Nathan Lund doing John Madden. We're sorry and you're welcome. 5 PM at our comedy club.
 Line C: Nathan Lund is a favorite at Denver's Comedy Works and, starting at 7 tonight, the least qualified football announcer in Minneapolis. Comedy at 5, Vikings on the big screen after.
+
+## Built paused, Fri Dec 25 2026 11:33 PM CT (waiting on Sam's OK; nothing spends)
+- Account 60311359. Campaign 52649625905086 "Nathan Lund - Sat Dec 26 - Tickets", Sales
+  objective, Purchase event (pixel 1547248052257767).
+- Ad set 52649625905886 "Minneapolis 25mi 21-65 - day of": $25 lifetime, starts Sat Dec 26
+  8:00 AM CT, ends 4:30 PM CT. FB feed/story/reels, IG feed/story/reels.
+- Ad 52649625917086 "Lund - Madden TV - line A" (creative 1179859274753087): feed image
+  plus the 9:16 image for stories and reels, Advantage+ Creative off. Images at commit 6c29bb7.
+- All three PAUSED. Meta reviews the ad while it is paused. To launch: set campaign,
+  ad set and ad ACTIVE (3 calls). A different line of copy means a new ad (add_meta_ad)
+  and leaving this one paused.
+- Story: not queued. On Sam's OK it goes to Instagram through Metricool (no link sticker
+  possible that way).
