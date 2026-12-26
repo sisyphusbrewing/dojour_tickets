@@ -508,6 +508,13 @@ Dojour gotchas, learned the hard way:
   nothing said so. When a task there silently does nothing, read Defender's
   log first. Don't add Defender exclusions. The backup does the same:
   its task runs `backup/run-backup.ps1` (Nov 20 2026).
+- **OBS starts through `av/obs/start-obs.ps1`** on the office PC (Dec 25 2026).
+  After a power cut OBS used to stop on its "OBS Studio Crash Detected" box
+  until someone clicked, so nothing could record (Nov 30 and Dec 25 2026). The
+  PC's Startup shortcut runs this local file, which clears OBS's leftover
+  "was running" markers and then starts it; it does nothing if OBS is already
+  running. Copied to the PC by hand. The same power cut moved the cameras' and
+  the front bar dock's addresses: they need reserved addresses on the router.
 - **The showroom's gimbal cameras** (two OBSBOT Tail 2s since Nov 30 2026: the
   stage camera and the crowd camera behind the stage). `av/showcam/showcam.py`
   runs by hand on the office PC: `find` lists them, `add` sets OBS up for the
