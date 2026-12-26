@@ -36,3 +36,8 @@ Line C: Nathan Lund is a favorite at Denver's Comedy Works and, starting at 7 to
   and leaving this one paused.
 - Story: not queued. On Sam's OK it goes to Instagram through Metricool (no link sticker
   possible that way).
+
+## Launched Sat Dec 26 2026, 12:07 AM CT (Sam tapped "Run both as shown")
+- Campaign, ad set and ad set ACTIVE. Delivery starts at 8:00 AM CT, stops 4:30 PM CT, $25.
+- Story queued to Instagram through Metricool for 10:30 AM CT (post id 486398011), no
+  link sticker.
