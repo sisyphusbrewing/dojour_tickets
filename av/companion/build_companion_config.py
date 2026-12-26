@@ -846,13 +846,35 @@ def bulb_look(level, colour, sku, device):
 TAPROOM_DIM = 0.5
 
 
+# The front taproom's two wall dimmers (Sam put in Lutron Caseta dimmers and added them to the
+# bridge on Dec 25 2026). The same helper on the office PC as the comedy room's house lights,
+# under their own names, which the comedy room keys (full, show, off, the knobs) never touch.
+#   taptables  "Taproom Tables": it feeds Govee bulbs, and a Govee bulb on a dimmed circuit
+#              flickers and falls off the wifi. So it is held at 100% and the bulbs do the
+#              dimming (Sam, Dec 16 2026: "at least we will have control over that vs now").
+#              Never off: a bulb with no power can't hear the deck, and comes back white.
+#   taptrack   "Taproom Track lighting": ordinary track lights, no Govee (Sam: "The track
+#              lighting dimmer is it's own thing"). av/house-lights/track_sun.py on the office
+#              PC sets its level from the sun, once a minute, from 30 minutes before we open.
+#              The deck only turns it off, with the bar lights. Turning the bar lights back
+#              on brings it back too: the sun script sees bar_look change and takes over
+#              within a minute, at the right level for the hour.
+TAP_TABLES, TAP_TRACK = "taptables", "taptrack"
+
+
+def tap_dimmer(zone, pct):
+    return house(f"level?zone={zone}&pct={pct}&fade=2")
+
+
 def taproom(on):
     """The front bar bulbs: True = the usual look, "dim" = the same look at half brightness,
-    False = off. Remembered in bar_look (on, dim or off) so the keys can light up."""
+    False = off. Remembered in bar_look (on, dim or off) so the keys can light up. The track
+    lights go off with them (and the sun script brings them back when the bulbs come on); the
+    tables dimmer is put back to full whenever the bulbs are asked for."""
     if not on:
         return ([govee(None, "on_off", "powerSwitch", 0, sku=sku, device=d) for sku, d in TAPROOM_BULBS.values()]
-                + [set_var("bar_look", "off")])
-    out = []
+                + [tap_dimmer(TAP_TRACK, 0), set_var("bar_look", "off")])
+    out = [tap_dimmer(TAP_TABLES, 100)]
     for name, (sku, d) in TAPROOM_BULBS.items():
         level, colour = TAPROOM_LOOK[name]
         if on == "dim":

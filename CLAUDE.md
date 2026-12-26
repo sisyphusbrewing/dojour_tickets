@@ -541,6 +541,23 @@ Dojour gotchas, learned the hard way:
   moment, an alarm flash, then plain bright white. It does nothing while the
   show look is on (Sam: it "doesn't work during shows"). Checks:
   `test_deck_green_room.py`.
+- **The front taproom's two wall dimmers** (Sam, Dec 25 2026: Lutron Caseta, on the
+  same bridge and office PC helper as the comedy room's house lights, under the
+  names `taptables` and `taptrack`). "Taproom Tables" feeds Govee bulbs, so the
+  deck holds it at 100% whenever the bar lights are asked for and never turns
+  it off: a Govee bulb on a dimmed or dead circuit falls off the wifi and comes
+  back bright white. "Taproom Track lighting" is ordinary track lights, and
+  they follow the sun (Sam: "It's better to dim as the sun goes down" and they
+  "come up 30 mins before we open each day"): `av/house-lights/track_sun.py`
+  runs on the office PC (task "Sisyphus track lights" runs the local
+  `run-track-sun.ps1`), on 30 minutes before opening at 100%, fading to 30%
+  from 45 minutes before sunset to 30 after. The two numbers are at its top
+  and are Sam's to change. Opening hours and closed days are the Schedule's
+  own (`taproom_hours()`, `supabase/migrations/20261226010000_taproom_hours.sql`).
+  It never turns them off: ALL OFF, BAR LIGHTS OFF and CLOSE UP do, and BAR
+  LIGHTS ON or DAYTIME bring them back. PRE-SHOW and START SHOW leave them
+  alone. The helper itself (`sisyphus-av\house-lights\server.js`) lives only on
+  the PC. Checks: `test_track_sun.py`.
 - **Barrel room and check-in table lights** (Sam, Dec 3 2026). Three Govee
   bulbs in the barrel room ("warm but dim") and a light bar on the check-in
   table in the hallway. No keys of their own: DAYTIME and PRE-SHOW on HOME
@@ -677,7 +694,7 @@ up) `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Never print or com
    in dry-run mode if it has one, open the page in Playwright on desktop and
    phone width, or query the data that should have changed. Say what you
    checked. "Should work" is not done.
-3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_candles test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock test_sign_handoff test_wave_books test_purchase_receipts test_maintain_shows test_mic_story test_ticketing_inbox`
+3. **Tests:** `python -m unittest test_exchange_ticket test_settlement_draft test_sync_inventory test_dojour_refund test_split_and_share test_advance_auto test_voice_notes test_sales_by_day test_door_list_keep test_agent_reports test_dojour_holds test_door_count test_deck_music test_deck_lineup test_deck_recording test_deck_green_room test_deck_side_rooms test_deck_candles test_deck_front_bar test_dial test_schedule_notify test_booking_inbox test_events_inbox test_shopify_pages test_pay_request_notify test_supply_orders test_safety_notify test_comic_ads_refresh test_inbox_trash test_personal_inbox test_recording_mail test_ticket_fee test_walkon test_venue_calendar test_showcam test_stage_clock test_sign_handoff test_wave_books test_purchase_receipts test_maintain_shows test_mic_story test_track_sun test_ticketing_inbox`
    (`pip install requests icalendar recurring-ical-events` first).
    They also run on every pull request. Tests must not depend on today's date;
    build show dates relative to now. Never skip or delete a test to go green.

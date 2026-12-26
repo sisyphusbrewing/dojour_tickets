@@ -39,6 +39,14 @@ def govee_sent(actions):
     return out
 
 
+def tap_dimmers(actions):
+    """Calls to the front taproom's own two wall dimmers (Dec 25 2026): the bulbs' circuit,
+    held at full, and the track lights, which go off with the bar lights. The helper is the
+    comedy room's, but these names are the front of the house."""
+    return [a for a in actions
+            if opts(a).get("url", "").startswith(deck.HOUSE_URL + "/level?zone=tap")]
+
+
 def var_set(actions, name):
     return [opts(a)["value"] for a in actions
             if a["definitionId"] == "custom_variable_set_value" and opts(a)["name"] == name]
@@ -64,8 +72,10 @@ class FrontBar(unittest.TestCase):
             sent = govee_sent(actions)
             self.assertEqual({d for d, _, _ in sent}, TAPROOM)
             self.assertEqual(var_set(actions, "bar_look"), [look])
-            # every action is a Govee call to a front bar bulb, or the note of which look is on
-            self.assertEqual(len(actions), len(sent) + 1)
+            # every action is a Govee call to a front bar bulb, one call to a front taproom
+            # wall dimmer, or the note of which look is on
+            self.assertEqual(len(tap_dimmers(actions)), 1)
+            self.assertEqual(len(actions), len(sent) + 2)
 
     def test_dim_is_the_same_colours_and_never_brighter(self):
         on = govee_sent(steps(FRONT[(0, 0)])[0])
@@ -98,9 +108,12 @@ class FrontBar(unittest.TestCase):
                         where = (name, spot)
                         self.assertNotIn(a["connectionId"], (deck.XAIR, deck.OBS), where)
                         url = opts(a).get("url", "")
-                        for helper in (deck.HOUSE_URL, deck.STAGE_URL, deck.WALKON_URL,
-                                       deck.CAMERA_URL, deck.HUBSPACE):
+                        for helper in (deck.STAGE_URL, deck.WALKON_URL, deck.CAMERA_URL, deck.HUBSPACE):
                             self.assertNotIn(helper, url, where)
+                        # the comedy room's house lights: only the taproom's own two dimmers
+                        if deck.HOUSE_URL in url:
+                            self.assertEqual(tap_dimmers([a]), [a], where)
+                            self.assertRegex(url, r"zone=(taptables|taptrack)&", where)
                         for var in ("room_look", "candles", "green_look", "rec_hand"):
                             self.assertEqual(var_set([a], var), [], where)
                     self.assertLessEqual({d for d, _, _ in govee_sent(actions)}, front_only,
@@ -122,8 +135,11 @@ class FrontBar(unittest.TestCase):
         self.assertEqual(sorted(sent),
                          sorted((d, "powerSwitch", 0) for d in TAPROOM | {deck.CLOSET[1]}))
         self.assertEqual(var_set(close, "bar_look"), ["off"])
-        # nothing else at all: the Govee calls, the note that the bar is off, and back a page
-        self.assertEqual(len(close), len(sent) + 2)
+        # nothing else at all: the Govee calls, the track lights off, the note that the bar
+        # is off, and back a page
+        self.assertEqual([opts(a)["url"].split("?")[1].split("&")[:2] for a in tap_dimmers(close)],
+                         [["zone=taptrack", "pct=0"]])
+        self.assertEqual(len(close), len(sent) + 3)
         self.assertEqual(pages_opened(close), [deck.PAGE_FRONT])
         self.assertEqual([a["definitionId"] for a in during_show], ["set_page"])
         (no,) = steps(CLOSE[(0, 3)])
