@@ -491,6 +491,9 @@ Dojour gotchas, learned the hard way:
 - **Show recordings** are cut on the office PC at 4 AM by
   `av/recordings/split_and_share.py` (one clip per comic, uploaded to Drive,
   a row each in `recordings`); `recording_mail.py` emails the links at 9 AM.
+  Each clip's sound is brought up to a normal listening level as it is cut
+  (Sam, Dec 28 2026: Jake Silberman's set "was hard to hear"; `LEVEL_SOUND`
+  in the script, about -16 LUFS, picture untouched; `--no-level` turns it off).
   Videos stay on Google Drive for two weeks, then the job moves them to the
   NAS (`\\sisyphus.lan\sisyphus\recordings`), copy checked before anything
   leaves Drive (Sam, Dec 5 2026: "2 weeks on Drive, archive on the NAS"; 60
