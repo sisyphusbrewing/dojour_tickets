@@ -256,5 +256,32 @@ class PublicLogTest(unittest.TestCase):
         self.assertIn("EVENTS_IMAP_PASS is not set yet", out.getvalue())
 
 
+class WholeTextTest(unittest.TestCase):
+    """FULL_KEYS: the whole text of the conversations named, and only those."""
+
+    def test_whole_text_is_every_email_in_order_without_the_quoted_one(self):
+        t = thread(msg("Chris Planner <chris@acme.example>", "Party", "First ask, for 40 people.", hours_ago=5),
+                   msg(f"Sisyphus <{EVENTS}>", "Re: Party", "Sure.\n\nOn Monday Chris wrote:\n> First ask", to=("chris@acme.example",), hours_ago=3),
+                   msg("Chris Planner <chris@acme.example>", "Re: Party", "Great, 6 PM then.", hours_ago=1))
+        text = events_inbox.whole_text(t)
+        self.assertLess(text.index("First ask, for 40"), text.index("Sure."))
+        self.assertLess(text.index("Sure."), text.index("Great, 6 PM"))
+        self.assertIn("--- Sisyphus,", text)
+        self.assertNotIn("> First ask", text)
+
+    def test_only_the_named_conversations_are_kept_and_nothing_is_printed(self):
+        a = thread(msg("Chris Planner <chris@acme.example>", "Party", "Whole email one."))
+        b = dict(thread(msg("Jo Organizer <jo@example.com>", "Group", "Whole email two.")), key="gm:2")
+        out = io.StringIO()
+        with mock.patch.object(events_inbox, "FULL_KEYS", {"gm:2", "gm:404"}), \
+                mock.patch.object(events_inbox.requests, "post") as post, redirect_stdout(out):
+            self.assertEqual(events_inbox.save_whole_text([a, b]), 1)
+        sent = post.call_args.kwargs["data"]
+        self.assertIn("Whole email two.", sent)
+        self.assertNotIn("Whole email one.", sent)
+        self.assertIn("events_thread_text", post.call_args.args[0])
+        self.assertEqual(out.getvalue(), "")
+
+
 if __name__ == "__main__":
     unittest.main()
