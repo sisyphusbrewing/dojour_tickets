@@ -24,6 +24,9 @@ on:
         description: "Dry run: count what it would file, save nothing"
         type: boolean
         default: false
+      full_keys:
+        description: "Keep the whole text of these conversations (gm:123,gm:456), service key only"
+        default: ""
 
 concurrency:
   group: events-inbox
@@ -43,6 +46,7 @@ jobs:
         env:
           DAYS: ${{ inputs.days || '3' }}
           DRY_RUN: ${{ inputs.dry_run }}
+          FULL_KEYS: ${{ inputs.full_keys }}
           EVENTS_IMAP_PASS: ${{ secrets.EVENTS_IMAP_PASS }}
           SUPABASE_URL: "https://idsdwkubqnavkazlteis.supabase.co"
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

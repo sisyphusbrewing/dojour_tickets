@@ -35,6 +35,13 @@ It only ever READS the mailbox: nothing is marked read, moved, labeled or
 answered, and no email is sent. What is saved is the subject, who wrote and
 the first couple of lines; never whole emails or attachments.
 
+The one exception, by hand only: FULL_KEYS names conversations (their keys in
+events_threads, "gm:123,gm:456") whose whole text is needed to write a proper
+answer. Their words are saved in events_thread_text, which only the service
+key can read: no staff or manager login. (Dec 28 2026: two replies had to be
+drafted from the first two lines of each email, because events@ was signed
+out of every browser Claude can reach.)
+
 Needs the secret EVENTS_IMAP_PASS: an "app password" for the events@ Google
 account (myaccount.google.com/apppasswords). Until that exists the script
 says so and stops without an error.
@@ -42,6 +49,7 @@ says so and stops without an error.
     python events_inbox.py             the last 3 days
     DAYS=60 python events_inbox.py     catch up on the last 60 days
     DRY_RUN=1 python events_inbox.py   print what it would save, save nothing
+    FULL_KEYS=gm:123 DAYS=30 python events_inbox.py   also keep that one's whole text
 
 This repo and its Actions logs are public, so as an action it prints counts
 only: never names, addresses or subject lines.
@@ -61,6 +69,7 @@ IMAP_USER = (os.environ.get("EVENTS_IMAP_USER") or "events@sisyphusbrewing.com")
 IMAP_PASS = (os.environ.get("EVENTS_IMAP_PASS") or "").replace(" ", "").strip()
 DAYS = int(os.environ.get("DAYS") or 3)
 DRY_RUN = os.environ.get("DRY_RUN", "").strip().lower() in ("1", "true", "yes")
+FULL_KEYS = {k.strip() for k in (os.environ.get("FULL_KEYS") or "").split(",") if k.strip()}
 
 # What each kind of email sounds like. Checked in the order used in classify().
 ACCESS_WORDS = re.compile(
@@ -258,6 +267,31 @@ def save(rows):
         r.raise_for_status()
 
 
+def whole_text(thread):
+    """Everything said in one conversation, oldest first, each email under a
+    line saying who wrote it and when. Quoted earlier emails are left off."""
+    parts = []
+    messages = sorted((m for m in thread.get("messages") or [] if m.get("date")), key=lambda m: m["date"])
+    for m in messages:
+        who = "Sisyphus" if mail.is_ours(m.get("from_email")) else (m.get("from_name") or m.get("from_email") or "Someone")
+        words = (mail.new_text(m.get("text")) or "").strip()[:8000]
+        parts.append(f"--- {who}, {m['date'].isoformat()} ---\n{words}")
+    return "\n\n".join(parts)[:40000]
+
+
+def save_whole_text(threads):
+    """Keep the whole text of the conversations named in FULL_KEYS. Returns
+    how many were found and saved."""
+    rows = [{"key": t["key"], "body": whole_text(t)} for t in threads if t.get("key") in FULL_KEYS]
+    if rows:
+        headers = {"apikey": SERVICE_KEY, "Authorization": f"Bearer {SERVICE_KEY}", "Content-Type": "application/json",
+                   "Prefer": "resolution=merge-duplicates,return=minimal"}
+        r = requests.post(f"{SUPABASE_URL}/rest/v1/events_thread_text", params={"on_conflict": "key"},
+                          headers=headers, data=json.dumps(rows), timeout=60)
+        r.raise_for_status()
+    return len(rows)
+
+
 def main():
     if not IMAP_PASS:
         print("EVENTS_IMAP_PASS is not set yet, so there is no way into the events@ inbox. Nothing to do.")
@@ -292,6 +326,8 @@ def main():
         save(rows)
     back = reopen(again) if again else 0
     print("Saved." + (f" {back} closed conversations put back on the list: they wrote again." if back else ""))
+    if FULL_KEYS:
+        print(f"Whole text kept for {save_whole_text(threads)} of the {len(FULL_KEYS)} conversations asked for.")
 
 
 if __name__ == "__main__":

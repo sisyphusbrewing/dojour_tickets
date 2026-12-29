@@ -295,6 +295,9 @@ Dojour gotchas, learned the hard way:
   pitch), the dates and headcount they mentioned, and whose turn it is.
   Managers only. It never sends, labels or marks anything either, and both
   readers print counts only.
+  Rows hold the first two lines of an email. To answer someone properly, run
+  "Events inbox" by hand with `full_keys` (the conversations' keys): their
+  whole text lands in `events_thread_text`, service key only (Dec 28 2026).
   The one exception is `inbox_trash.py` (workflow "Inbox trash", by hand
   only): it moves conversations Claude names in events@ or booking@ to Trash,
   never a permanent delete, and refuses any conversation someone at
