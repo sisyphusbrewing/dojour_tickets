@@ -230,3 +230,32 @@ class PreShowStartsTheMusic(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PreShowKeepsTheGodMicLive(unittest.TestCase):
+    """Sam, Dec 29 2026: "The god mic can be live during preshow now - added a mic that is
+    push to talk". The mic's own button does the muting, so PRE-SHOW switches its channel on."""
+    GOD_MIC_CHANNEL = 5
+
+    def god(self, step):
+        return [opts for n, opts in step if n == "mute" and opts.get("num") == self.GOD_MIC_CHANNEL]
+
+    def test_every_choice_of_pre_show_switches_it_on(self):
+        for step in presses(control(deck.PAGE_HOME, 0, 1)):
+            self.assertEqual([o["mute"] for o in self.god(step)], ["1"])   # "1" is un-muted, never a toggle
+
+    def test_no_other_look_key_touches_it(self):
+        # DAYTIME, START SHOW, ALL OFF and END SHOW leave the god mic as the GOD MIC key left it
+        for page, row, col in [(deck.PAGE_HOME, 0, 0), (deck.PAGE_HOME, 0, 2), (deck.PAGE_HOME, 0, 3)]:
+            for step in presses(control(page, row, col)):
+                self.assertEqual(self.god(step), [], (page, row, col))
+        for ctrl in deck.PAGES[deck.PAGE_END]["controls"].values():
+            for step in presses(ctrl) if ctrl.get("steps") else []:
+                self.assertEqual(self.god(step), [])
+
+    def test_the_god_mic_key_still_turns_it_off_by_hand(self):
+        keys = [c for p in deck.PAGES.values() for c in p["controls"].values()
+                if "GOD MIC\\nIS LIVE" in str(c.get("style", {}).get("text", ""))]
+        self.assertTrue(keys)
+        for key in keys:
+            self.assertEqual([o["mute"] for step in presses(key) for o in self.god(step)], ["2"])

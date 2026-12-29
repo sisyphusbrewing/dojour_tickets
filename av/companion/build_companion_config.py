@@ -1480,6 +1480,14 @@ def god_mic_key():
                                       state="1", **god["feedback_strip"])])
 
 
+def god_mic_live():
+    """Switch the god mic's channel on. The god mic has its own push-to-talk button since
+    Dec 21 2026, so a live channel is silent until someone holds the button. PRE-SHOW does
+    this so the announcer never has to find the GOD MIC key first (Sam, Dec 29 2026: "The
+    god mic can be live during preshow now - added a mic that is push to talk")."""
+    return [action(XAIR, "mute", mute="1", **CHANNEL(5)["mute_strip"])]
+
+
 def look_key(text, look, actions, lit, extra=(), keeps_hand_recording=False):
     """A room-look key: grey until it is the look that is on, then its own colour. With
     keeps_hand_recording, the look leaves a recording started with START RECORDING running."""
@@ -1498,8 +1506,10 @@ def home_page():
             # DAYTIME and PRE-SHOW also set the barrel room and the check-in table.
             # PRE-SHOW also warms up the green room. Only this key does: END SHOW brings the
             # pre-show look back too, and that must not change the scene the comics picked.
-            # PRE-SHOW also makes sure music is playing (Sam, Dec 15 2026).
-            (0, 1): preshow_key("PRE-SHOW", "pre", lambda: look_preshow() + green_room("warm") + side_rooms("pre"), 0x8A6400),
+            # PRE-SHOW also makes sure music is playing (Sam, Dec 15 2026), and switches the
+            # god mic on: its own button keeps it silent until held (Sam, Dec 29 2026). Only
+            # this key does, so END SHOW never undoes a GOD MIC key someone tapped off.
+            (0, 1): preshow_key("PRE-SHOW", "pre", lambda: god_mic_live() + look_preshow() + green_room("warm") + side_rooms("pre"), 0x8A6400),
             # If the show look is already on (the deck restarted mid-show), a tap only opens
             # the SHOW screen; it does not run the look again. The music fades out with the
             # lights, unless it was already faded out by hand (third choice).
