@@ -1,5 +1,10 @@
 """Tests for the office-PC recording splitter's audio fallback (Sam, Nov 9 2026):
 when nobody presses the stage timer, sets are found from the host's intros."""
+import re
+import shutil
+import subprocess
+import tempfile
+from unittest import mock
 import importlib.util
 import unittest
 from pathlib import Path
@@ -323,3 +328,56 @@ class NightlyTaskCommand(unittest.TestCase):
         code = [line for line in self.runner.read_text().splitlines() if not line.lstrip().startswith("#")]
         self.assertFalse([line for line in code if ">>" in line])
         self.assertTrue(any("Add-Content" in line and "-Encoding UTF8" in line for line in code))
+
+
+class LeveledSound(unittest.TestCase):
+    """Every clip's sound is brought up to a normal listening level (Sam, Dec 28 2026: Jake
+    Silberman's Dec 26 set "was hard to hear"; the clips measured -22 to -35 LUFS)."""
+
+    def test_the_picture_is_copied_and_only_the_sound_is_made_over(self):
+        cmd = sas.cut_command("show.mp4", 60.0, 480.0, "clip.mp4", level=True)
+        self.assertEqual(cmd[cmd.index("-c:v") + 1], "copy")
+        self.assertEqual(cmd[cmd.index("-af") + 1], sas.LEVEL_SOUND)
+        self.assertEqual(cmd[cmd.index("-c:a") + 1], "aac")
+        self.assertNotIn("-c", cmd)
+        self.assertEqual(cmd[-1], "clip.mp4")
+
+    def test_the_target_is_a_normal_listening_level(self):
+        self.assertIn(f"loudnorm=I={sas.LEVEL_LUFS}", sas.LEVEL_SOUND)
+        self.assertTrue(-18 <= sas.LEVEL_LUFS <= -14)
+        self.assertTrue(sas.LEVEL)  # on unless --no-level is given
+
+    def test_without_leveling_nothing_is_re_made(self):
+        cmd = sas.cut_command("show.mp4", 60.0, 480.0, "clip.mp4", level=False)
+        self.assertEqual(cmd[cmd.index("-c") + 1], "copy")
+        self.assertNotIn("-af", cmd)
+
+    def test_a_failed_leveling_still_gives_the_comic_a_clip(self):
+        from datetime import datetime, timedelta, timezone
+        start = datetime.now(timezone.utc)
+        ran = []
+
+        def run(cmd, check=False, **kw):
+            ran.append(cmd)
+            return mock.Mock(returncode=1 if "-af" in cmd else 0)
+
+        with mock.patch.object(sas.subprocess, "run", run), mock.patch.object(sas, "DRY", False), \
+                mock.patch.object(sas, "LEVEL", True), mock.patch("builtins.print"):
+            sas.cut("show.mp4", start, start, start + timedelta(minutes=8), Path("clip.mp4"))
+        self.assertEqual(len(ran), 2)
+        self.assertIn("-af", ran[0])
+        self.assertNotIn("-af", ran[1])
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg, which the office PC has")
+    def test_a_quiet_clip_comes_out_at_listening_level(self):
+        # A made-up quiet "voice" (tone bursts at about -30 dB), cut for real, then measured.
+        with tempfile.TemporaryDirectory() as d:
+            src, dest = Path(d) / "show.mp4", Path(d) / "clip.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=320x180:r=10:d=30",
+                            "-f", "lavfi", "-i", "sine=f=300:d=30,volume=-22dB,tremolo=f=2:d=0.9",
+                            "-shortest", "-c:v", "libx264", "-c:a", "aac", str(src)], check=True)
+            subprocess.run(sas.cut_command(src, 2, 25, dest, level=True), check=True)
+            out = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(dest), "-af", "ebur128", "-f", "null", "-"],
+                                 capture_output=True, text=True).stderr
+            loud = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", out)[-1])
+            self.assertAlmostEqual(loud, sas.LEVEL_LUFS, delta=2.5)

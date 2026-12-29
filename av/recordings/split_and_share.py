@@ -15,7 +15,8 @@ handled yet:
    intros ("give it up for ... everybody"), naming each clip after the comic
    the host names. Only if that finds nothing does the whole show go up as
    "unsorted" for booking@ to trim.
-3. Cuts one clip per set with ffmpeg (no re-encode, 15 s padding each side).
+3. Cuts one clip per set with ffmpeg (picture copied as it is, sound leveled to a normal
+   listening volume, 15 s padding each side).
    The longest set is the headliner.
 4. Checks the picture 5 minutes in: nearly black, or not looking like the
    stage (%USERPROFILE%\\.sisyphus\\stage-reference.png), gets a CAMERA note
@@ -85,6 +86,19 @@ DRY = "--dry-run" in sys.argv
 #     python split_and_share.py --redo "2026-11-14 18-03-45.mp4" --audio-delay 0.79
 AUDIO_DELAY = float(sys.argv[sys.argv.index("--audio-delay") + 1]) if "--audio-delay" in sys.argv else 0.0
 REDO = [sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == "--redo"]
+# Every clip's sound is brought up to a normal listening level (Sam, Dec 28 2026: "I just watched
+# Jake's video and it was hard to hear the sound"; he OKed a test copy made this way: "that's
+# better"). What OBS records off the board is far too quiet for a phone: eight clips from Dec 12
+# to Dec 26 measured -22 to -35 LUFS, and phones and YouTube expect about -16. So each clip's
+# sound is: rumble under 80 Hz cut, a small lift at 4 kHz so words are crisper, quiet lines and
+# loud lines pulled closer together, then the whole thing set to -16 LUFS with peaks kept under
+# -1.5 dB. The picture is never re-made, only copied. The raw recording on the PC is not changed.
+# --no-level cuts the sound exactly as recorded.
+LEVEL = "--no-level" not in sys.argv
+LEVEL_LUFS = -16
+LEVEL_SOUND = ("highpass=f=80,equalizer=f=4000:t=q:w=1:g=4,"
+               "acompressor=threshold=-32dB:ratio=3:attack=10:release=250:makeup=6,"
+               f"loudnorm=I={LEVEL_LUFS}:TP=-1.5:LRA=11,aresample=48000")
 
 # Host intros: "please give a warm welcome to the very funny Mike Lester, everybody!"
 INTRO = re.compile(r"welcome|give it up|make (it|some|a lot of) (loud|noise)|make it loud|round of applause|"
@@ -324,24 +338,35 @@ def slug(text):
     return re.sub(r"[^A-Za-z0-9 ,'&()-]+", "", text).strip()[:80]
 
 
-def cut(src, rec_start, a, b, dest):
-    if DRY:
-        print(f"  cut {a - rec_start} to {b - rec_start} -> {dest.name}")
-        return
-    at = (a - rec_start).total_seconds()
+def cut_command(src, at, length, dest, level=True):
+    """The ffmpeg line that cuts one clip. The picture is always copied as it is; with `level` the
+    sound is made over through LEVEL_SOUND, without it the sound is copied too."""
+    cmd = ["ffmpeg", "-y", "-v", "error", "-ss", str(at), "-i", str(src)]
     if AUDIO_DELAY:
         # Recordings made before OBS got its audio sync offset (Nov 17 2026): the sound is ~0.79 s ahead of
         # the picture, so take the sound from slightly earlier in the file.
         # -itsoffset (not an earlier -ss) so it also works for a clip that starts at 0:00, the full show
         # and the first comic (Nov 18: those came out unshifted).
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(at), "-i", str(src),
-                        "-itsoffset", str(AUDIO_DELAY), "-ss", str(at), "-i", str(src),
-                        "-map", "0:v:0", "-map", "1:a:0",
-                        "-t", str((b - a).total_seconds()), "-c", "copy", "-movflags", "+faststart", str(dest)],
-                       check=True)
+        cmd += ["-itsoffset", str(AUDIO_DELAY), "-ss", str(at), "-i", str(src), "-map", "0:v:0", "-map", "1:a:0"]
+    cmd += ["-t", str(length)]
+    if level:
+        cmd += ["-c:v", "copy", "-af", LEVEL_SOUND, "-c:a", "aac", "-b:a", "192k"]
+    else:
+        cmd += ["-c", "copy"]
+    return cmd + ["-movflags", "+faststart", str(dest)]
+
+
+def cut(src, rec_start, a, b, dest):
+    if DRY:
+        print(f"  cut {a - rec_start} to {b - rec_start} -> {dest.name}")
         return
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(at), "-i", str(src),
-                    "-t", str((b - a).total_seconds()), "-c", "copy", "-movflags", "+faststart", str(dest)], check=True)
+    at, length = (a - rec_start).total_seconds(), (b - a).total_seconds()
+    if LEVEL:
+        # If the leveling fails for any reason the comic still gets a clip, just a quiet one.
+        if subprocess.run(cut_command(src, at, length, dest, level=True), check=False).returncode == 0:
+            return
+        print(f"  could not level the sound of {dest.name}; cutting it as recorded")
+    subprocess.run(cut_command(src, at, length, dest, level=False), check=True)
 
 
 def upload(local, folder):
