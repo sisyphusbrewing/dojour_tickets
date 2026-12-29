@@ -417,6 +417,9 @@ MUSIC = CHANNEL(3)
 # ride the four mics instead of music and the god mic.
 SOURCES_2 = [("MIC 1", CHANNEL(1)), ("MIC 2", CHANNEL(2)), ("MUSIC", MUSIC), ("GOD MIC", CHANNEL(5))]
 SOURCES_4 = [("MIC 1", CHANNEL(1)), ("MIC 2", CHANNEL(2)), ("MIC 3", CHANNEL(9)), ("MIC 4", CHANNEL(10))]
+# Mics 5 and 6 are on channels 11 and 12 (Sam, Dec 29 2026: "Add 11 and 12 to the deck as well").
+# The deck has four knobs, so they get a second mic screen, next to the god mic's volume.
+SOURCES_MORE = [("MIC 5", CHANNEL(11)), ("MIC 6", CHANNEL(12)), ("GOD MIC", CHANNEL(5))]
 
 
 def sound_controls(sources):
@@ -1419,7 +1422,8 @@ def music_fade_key():
 PAGE_HOME, PAGE_SHOW, PAGE_END, PAGE_MIC, PAGE_MUSIC, PAGE_LIGHTS, PAGE_CLOCK, PAGE_BAR, PAGE_GREEN = 1, 2, 3, 4, 5, 6, 7, 8, 9
 PAGE_FRONT, PAGE_FRONT_CLOSE = 10, 11  # the front bar's own small deck
 PAGE_REC_STOP = 12  # "STOP THE RECORDING?" for the START RECORDING key
-MIC = CHANNEL(1)  # the stage mic. Mics 2-4 are on the MIC page, each on its own knob.
+PAGE_MIC_MORE = 13  # mics 5 and 6, opened from the MIC page
+MIC = CHANNEL(1)  # the stage mic. Mics 2-4 are on the MIC page, 5 and 6 one tap further.
 
 
 def main_controls():
@@ -1596,18 +1600,30 @@ def stop_recording_page():
 
 
 def mic_page():
-    """Tap MIC: each stage mic on its own knob (turn = volume, push or tap = on/off), an
-    on/off key for each, the god mic's volume and RESET SOUND."""
-    god_fade = dict(duration=0, faderLim=True, type="/ch/", num=5)
+    """Tap MIC: stage mics 1 to 4, each on its own knob (turn = volume, push or tap = on/off),
+    an on/off key for each, RESET SOUND, and the way to mics 5 and 6."""
     return {
         "name": "MIC",
         "controls": {
             (0, 0): back_key(),
             (0, 1): reset_sound_key(),
-            (0, 2): button("GOD MIC\\nQUIETER", bgcolor=GREY, press=[action(XAIR, "fad_a", ticks="-3", **god_fade)]),
-            (0, 3): button("GOD MIC\\nLOUDER", bgcolor=GREY, press=[action(XAIR, "fad_a", ticks="3", **god_fade)]),
+            (0, 3): button("MICS\\n5 + 6\\n>", bgcolor=0x143A1D, press=[go(PAGE_MIC_MORE)]),
             **show_mute_keys(SOURCES_4),
             **sound_controls(SOURCES_4),
+        },
+    }
+
+
+def mic_more_page():
+    """MICS 5 + 6 on the MIC screen: those two mics and the god mic, worked the same way (knob =
+    volume, key = on/off). The god mic's QUIETER and LOUDER keys were on the MIC screen until
+    Dec 29 2026; here it has a knob instead."""
+    return {
+        "name": "MICS 5 + 6",
+        "controls": {
+            (0, 0): button("BACK\\nto mics\\n1 to 4", bgcolor=BACK_GREY, press=[go(PAGE_MIC)]),
+            **show_mute_keys(SOURCES_MORE),
+            **sound_controls(SOURCES_MORE),
         },
     }
 
@@ -1797,6 +1813,7 @@ PAGES = {
     PAGE_FRONT: front_bar_page(),
     PAGE_FRONT_CLOSE: front_close_page(),
     PAGE_REC_STOP: stop_recording_page(),
+    PAGE_MIC_MORE: mic_more_page(),
 }
 
 
