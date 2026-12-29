@@ -1178,9 +1178,13 @@ def stage_keys():
 CAMERA_URL = "http://192.168.86.68/camera/sdk"
 # The second OBSBOT Tail 2, the crowd camera behind the stage (it arrived Nov 30 2026).
 # Its crowd shot is saved as its preset 1, so START SHOW aims it too. At .76 from Dec 1
-# 2026, at .70 since the Dec 25 2026 power cut. Like the stage camera, its address can
-# move until the router pins it.
-CROWD_CAMERA_URL = "http://192.168.86.70/camera/sdk"
+# 2026, at .70 after the Dec 25 2026 power cut, at .50 since Sam restarted it by hand on
+# Dec 28 2026. That restart was the fix for its aim call failing at every show start since
+# Dec 22: the part of the camera that moves it had frozen (video kept running), and it
+# answered this call with a 500 until it was switched off and on. If that comes back,
+# GET <this address>/ptz/preset answers 400 instead of listing its saved shot. Like the
+# stage camera, its address can move until the router pins it.
+CROWD_CAMERA_URL = "http://192.168.86.50/camera/sdk"
 
 
 # The one OBS scene a show is recorded on: both cameras, and the only scene with the room's
