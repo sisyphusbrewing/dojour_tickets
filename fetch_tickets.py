@@ -533,6 +533,7 @@ def fetch_current_product_titles(store: str, headers: dict, product_ids, showtim
 
 
 def fetch_shopify_tickets() -> list:
+    global OLDEST_ORDER_SEEN
     store = os.environ.get("SHOPIFY_STORE", "").strip()
     if not store:
         print("SHOPIFY_STORE not configured. Skipping Shopify sync.")
@@ -596,6 +597,9 @@ def fetch_shopify_tickets() -> list:
                         order_dt = datetime.fromisoformat(order_created_str.replace("Z", "+00:00")).astimezone(CENTRAL_TZ)
                     except Exception:
                         pass
+                # Remember how far back this read reached (see shows_to_purge).
+                if order_dt and (OLDEST_ORDER_SEEN is None or order_dt < OLDEST_ORDER_SEEN):
+                    OLDEST_ORDER_SEEN = order_dt
 
                 customer = order.get("customer") or {}
                 guest_name = f"{customer.get('first_name') or ''} {customer.get('last_name') or ''}".strip()
@@ -839,7 +843,22 @@ def sync_to_supabase(tickets: list):
     print(f"Successfully upserted {len(tickets)} records into Supabase.")
 
 
-def shows_to_purge(existing_rows: list, active_upcoming_tickets: list, sources_ok: bool) -> set:
+# The oldest website order the last Shopify read could see (set by fetch_shopify_tickets).
+OLDEST_ORDER_SEEN = None
+
+
+def _when(value):
+    """A saved date as a datetime, or None if it is missing or unreadable."""
+    if isinstance(value, datetime):
+        return value
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except Exception:
+        return None
+
+
+def shows_to_purge(existing_rows: list, active_upcoming_tickets: list, sources_ok: bool,
+                   oldest_order_seen: datetime | None = None) -> set:
     """Which (show_date, show_title) pairs to delete from the door database.
 
     A show goes once its date has passed. Before that, a show is also dropped when
@@ -849,11 +868,25 @@ def shows_to_purge(existing_rows: list, active_upcoming_tickets: list, sources_o
     is winding Dojour down, and if Dojour ever stops listing an event, the people who
     already bought there must still be on the door list. Their rows stay until the
     show has happened. Comps, added from the door app, are kept the same way.
+
+    So are website buyers whose order is older than Shopify lets this script read
+    (Dec 30 2026). Shopify only hands over the last 60 days of orders. Geoff Asmus &
+    Tommy Brennan sold out on Oct 25-26, so by Dec 29 none of those orders were in
+    the read, the show looked unlisted, and all three door lists were wiped the day
+    before the first show. `oldest_order_seen` is the oldest order the read did
+    return: a website row bought before that (or with no purchase date) says nothing
+    about the show being gone, so its show stays until the show has happened.
     """
     active_show_keys = set(f"{t['show_date']} • {t['show_title']}" for t in active_upcoming_tickets)
+    # Two days of slack, so an order right at the edge of the read is never dropped.
+    seen_from = oldest_order_seen + timedelta(days=2) if oldest_order_seen else None
     for r in existing_rows:
         uid = str(r.get("unique_id") or "")
-        if uid.startswith("comp_") or uid.startswith("dj_"):
+        keep = uid.startswith("comp_") or uid.startswith("dj_")
+        if not keep and seen_from and uid.startswith("shopify_"):
+            bought = _when(r.get("purchased_at"))
+            keep = bought is None or bought < seen_from
+        if keep:
             active_show_keys.add(f"{r.get('show_date') or ''} • {r.get('show_title') or ''}")
     remove = set()
     for r in existing_rows:
@@ -891,7 +924,7 @@ def cleanup_past_shows_from_supabase(active_upcoming_tickets: list, sources_ok: 
         offset = 0
         while True:
             endpoint = (f"{supabase_url.rstrip('/')}/rest/v1/tickets"
-                        f"?select=unique_id,show_date,show_title&limit={page_size}&offset={offset}")
+                        f"?select=unique_id,show_date,show_title,purchased_at&order=unique_id&limit={page_size}&offset={offset}")
             resp = requests.get(endpoint, headers=headers, timeout=20)
             if resp.status_code != 200:
                 print(f"Notice: could not read Supabase for cleanup ({resp.status_code}); skipping purge.")
@@ -902,7 +935,8 @@ def cleanup_past_shows_from_supabase(active_upcoming_tickets: list, sources_ok: 
                 break
             offset += page_size
 
-        shows_to_remove = shows_to_purge(existing_rows, active_upcoming_tickets, sources_ok)
+        shows_to_remove = shows_to_purge(existing_rows, active_upcoming_tickets, sources_ok,
+                                         oldest_order_seen=OLDEST_ORDER_SEEN)
 
         if not shows_to_remove:
             print("Supabase door database is clean (no past shows detected).")
