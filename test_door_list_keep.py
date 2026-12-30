@@ -33,6 +33,38 @@ class KeepDojourBuyers(unittest.TestCase):
         self.assertEqual(shows_to_purge(rows, active, sources_ok=True), set())
 
 
+class KeepBuyersShopifyNoLongerShows(unittest.TestCase):
+    """Shopify only returns the last 60 days of orders. A show that sold out earlier
+    than that must keep its door list (Dec 30 2026: Geoff Asmus & Tommy Brennan sold
+    out Oct 25-26 and all three lists were wiped the day before the first show)."""
+
+    def setUp(self):
+        self.now = datetime.now(CENTRAL_TZ)
+        self.oldest_seen = self.now - timedelta(days=60)
+
+    def row(self, days_ago, uid="shopify_1_2"):
+        bought = None if days_ago is None else (self.now - timedelta(days=days_ago)).isoformat()
+        return {"unique_id": uid, "show_date": show(1), "show_title": "Sold Out Early", "purchased_at": bought}
+
+    def test_show_sold_out_before_the_read_is_kept(self):
+        rows = [self.row(66), self.row(65, "shopify_3_4")]
+        self.assertEqual(shows_to_purge(rows, [], True, oldest_order_seen=self.oldest_seen), set())
+
+    def test_row_with_no_purchase_date_is_kept(self):
+        self.assertEqual(shows_to_purge([self.row(None)], [], True, oldest_order_seen=self.oldest_seen), set())
+
+    def test_recent_show_missing_from_feed_is_still_dropped(self):
+        rows = [self.row(10)]
+        self.assertEqual(shows_to_purge(rows, [], True, oldest_order_seen=self.oldest_seen),
+                         {(show(1), "Sold Out Early")})
+
+    def test_old_show_is_still_dropped_once_it_is_over(self):
+        d = show(-3)
+        rows = [{"unique_id": "shopify_1_2", "show_date": d, "show_title": "Done",
+                 "purchased_at": (self.now - timedelta(days=90)).isoformat()}]
+        self.assertEqual(shows_to_purge(rows, [], True, oldest_order_seen=self.oldest_seen), {(d, "Done")})
+
+
 def listing_name(days, hour):
     """A showtime's name the way the website writes it, e.g. 'Sat Dec 26 • 5:00 PM'."""
     dt = (datetime.now(CENTRAL_TZ) + timedelta(days=days)).replace(hour=hour, minute=0, second=0, microsecond=0)
