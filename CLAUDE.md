@@ -542,7 +542,13 @@ Dojour gotchas, learned the hard way:
   same code with one setting: `timer/?room=green` for a screen (no buttons, the
   green room only watches), `CLOCK_ROOM = "green"` in `settings.toml` for a
   second LED panel. Both panels run the one `code.py`, so a mistake there
-  breaks the stage clock too: run `test_stage_clock.py` first.
+  breaks the stage clock too: run `test_stage_clock.py` first. The green room
+  clock's SNOOZE bar puts tonight's show up in lights (Sam, Dec 30 2026: "a
+  mode that's special for the show or headliner that night"): the name and
+  showtimes come from the website's calendar through `clock_tonight()`
+  (`supabase/migrations/20261231020000_clock_tonight.sql`, public facts only),
+  and a night with no show gets Kevin as before. `timer/led/preview.py` draws
+  the panel as a GIF, to show Sam a change before the clocks load it.
 - **Green room lights** (Sam, Dec 1 2026: "Govee lights are all in the green
   room" and "Let's come up with a variety of scenes"). Five Govee bulbs and a
   floor lamp, on the same Govee cloud API as the taproom bulbs. The scenes are
