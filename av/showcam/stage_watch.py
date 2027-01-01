@@ -34,7 +34,8 @@ has to hold its power button, and the log says so.
 
 What it did is in %USERPROFILE%\\.sisyphus\\stage-watch.log. It prints no names or secrets.
 
-    python stage_watch.py            one look, then stop
+    python stage_watch.py            one look, then stop (never re-aims: that takes two looks
+                                     in a row, which only --loop remembers)
     python stage_watch.py --loop     look once a minute, forever
     python stage_watch.py --dry-run  say what it would do, change nothing
 """
