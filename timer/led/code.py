@@ -49,6 +49,21 @@ BLUE = 0x2060C0  # the time of day in the green room (the logo's blue, as an LED
 # up next can see how long the comic on stage has done and has left.
 GREEN_ROOM = os.getenv("CLOCK_ROOM", "") == "green"
 
+# The green room clock's SNOOZE bar (the board's UP button) puts tonight's show
+# up in lights (Sam, Dec 30 2026: "make the snooze button in the green room do a
+# mode that's special for the show or headliner that night"). The clock asks the
+# website's own calendar what is on tonight (rpc clock_tonight), so nobody sets
+# it: a curtain opens, TONIGHT, the show's name rolls by big inside a ring of
+# marquee bulbs, then the showtime, and the clock comes back by itself. Each
+# show gets its own colours, picked from its name. A night with no show, and
+# the stage clock always, gets Kevin as before; a second press during the
+# marquee is Kevin too.
+TONIGHT_URL = "https://idsdwkubqnavkazlteis.supabase.co/rest/v1/rpc/clock_tonight"
+TONIGHT_EVERY = 600  # seconds between asking what is on tonight
+NAME_SPEED = 55  # pixels a second the big name rolls
+# (bulbs, name) colours; a show's name picks one, so the same show always looks the same
+LOOKS = ((2, 0xFFFF00), (5, 0xFFFFFF), (6, 0xFFB000), (4, 0xFFFFFF), (1, 0xFFB000), (3, 0x00A0FF))
+
 # What the clock says to the comic (Sam, Oct 28 2026). The deck's WRAP IT UP key
 # (timer_light) shows the first one at any time.
 WRAP_AT = 30  # seconds left
@@ -95,6 +110,13 @@ for item in (displayio.TileGrid(fx_bmp, pixel_shader=fx_palette), fx_big, fx_sma
     fx_group.append(item)
 RAINBOW = (0xFF0000, 0xFFB000, 0xFFFF00, 0x00FF40, 0x00A0FF, 0xC040FF)
 WHITE_I, RED_I = 7, 1
+
+# the marquee's bulbs: one every third dot round the edge of the panel, clockwise
+BULBS = ([(x, 0) for x in range(1, 64, 3)] + [(63, y) for y in range(2, 31, 3)]
+         + [(x, 31) for x in range(61, 0, -3)] + [(0, y) for y in range(29, 1, -3)])
+tonight = []  # what is on tonight: [(NAME, ["7:00", "9:30"]), ...], from the calendar
+tonight_asked = None  # when we last asked
+tonight_plan, tonight_seg = [], -1  # the running marquee: (ends at, kind, show number, text)
 
 BONUS_LEN = 3.5
 PENALTY_LEN = 4.5
@@ -149,6 +171,61 @@ def draw_present(t):
                 px(cx + dx, y + dy - lift, 3)
 
 
+def clean(text):
+    """A show's name as the panel can draw it: capitals, plain letters only, and
+    short enough to roll by in a few seconds."""
+    out = ""
+    for ch in str(text).upper():
+        if " " <= ch <= "~":
+            out += ch
+        elif ch in "\u2018\u2019":
+            out += "'"
+        elif ch in "\u2013\u2014":
+            out += "-"
+    out = " ".join(out.split())
+    if len(out) > 40:
+        out = out[:40]
+        if " " in out:
+            out = out[:out.rindex(" ")]
+    return out
+
+
+def read_tonight(data):
+    """What clock_tonight answered -> [(NAME, [times]), ...], three shows at most."""
+    shows = []
+    for s in (data.get("shows") or [])[:3]:
+        name = clean(s.get("title") or "")
+        if name:
+            shows.append((name, [str(x)[:5] for x in (s.get("times") or [])][:3]))
+    return shows
+
+
+def plan_tonight(shows):
+    """The marquee, start to finish, as (ends at, kind, show number, text)."""
+    plan, t = [], 0.0
+    for n, (name, times) in enumerate(shows):
+        t += 3.0 if n == 0 else 1.6
+        plan.append((t, "intro", n, "TONIGHT" if n == 0 else "ALSO"))
+        t += 3.0 if len(name) <= 5 else (64 + 12 * len(name)) / NAME_SPEED
+        plan.append((t, "name", n, name))
+        for i, when in enumerate(times):
+            t += 2.2
+            if len(times) == 1:
+                line = "SHOWTIME"
+            elif len(times) == 2:
+                line = ("EARLY SHOW", "LATE SHOW")[i]
+            else:
+                line = "SHOW %d" % (i + 1)
+            plan.append((t, "time", n, when + "|" + line))
+    return plan
+
+
+def start_tonight():
+    global tonight_plan, tonight_seg
+    tonight_plan, tonight_seg = plan_tonight(tonight), -1
+    start_fx("tonight")
+
+
 def start_fx(kind, text=""):
     global fx_kind, fx_start, fx_text
     fx_kind, fx_start, fx_text = kind, time.monotonic(), text
@@ -159,9 +236,59 @@ def start_fx(kind, text=""):
 
 def fx_tick():
     """One frame of the running animation; returns False when it's done."""
-    global fx_kind
+    global fx_kind, tonight_seg
     t = time.monotonic() - fx_start
     fx_bmp.fill(0)
+    if fx_kind == "tonight":  # the SNOOZE bar: tonight's show in lights
+        seg = 0
+        while seg < len(tonight_plan) and t >= tonight_plan[seg][0]:
+            seg += 1
+        if seg >= len(tonight_plan):
+            fx_kind = None
+            return False
+        ends, kind, n, text = tonight_plan[seg]
+        ts = t - (tonight_plan[seg - 1][0] if seg else 0.0)  # seconds into this part
+        name = tonight_plan[seg][3] if kind == "name" else tonight[n][0] if n < len(tonight) else ""
+        bulb, colour = LOOKS[sum(ord(ch) for ch in name) % len(LOOKS)]
+        if seg != tonight_seg:  # a new part: set its words up once
+            tonight_seg = seg
+            fx_big.text, fx_small.text = "", ""
+            fx_big.color = colour
+            if kind == "name":
+                fx_big.text = text
+                if len(text) > 5:  # too long to sit still: it rolls by
+                    fx_big.anchor_point = (0, 0.5)
+                else:
+                    fx_big.anchor_point = (0.5, 0.5)
+                    fx_big.anchored_position = (32, 15)
+            elif kind == "time":
+                when, line = text.split("|")
+                fx_big.anchor_point = (0.5, 0.5)
+                fx_big.anchored_position = (32, 11)
+                fx_big.text, fx_small.text = when, line
+                fx_small.color = 0xFFFFFF
+                fx_small.anchored_position = (32, 24)
+        phase = int(t * 6) % 3
+        for i, (x, y) in enumerate(BULBS):  # the bulbs chase round the edge
+            if (i - phase) % 3:
+                fx_bmp[x, y] = bulb
+        if kind == "intro":
+            if seg == 0 and ts < 1.2:  # the curtain opens
+                w = int(32 * (1 - ts / 1.2))
+                rect(0, 0, w, 32, RED_I)
+                rect(64 - w, 0, 64, 32, RED_I)
+                rect(w - 1, 0, w, 32, 3)
+                rect(64 - w, 0, 65 - w, 32, 3)
+            if seg > 0 or ts >= 1.0:
+                if fx_small.text != text:
+                    fx_small.text = text
+                    fx_small.anchored_position = (32, 15)
+                fx_small.color = colour if int(t * 4) % 2 else 0xFFFFFF
+                for _ in range(6):
+                    px(random.randrange(2, 62), random.randrange(2, 30), random.randrange(1, 8))
+        elif kind == "name" and len(text) > 5:
+            fx_big.anchored_position = (64 - int(ts * NAME_SPEED), 15)
+        return True
     if fx_kind == "bonus":
         if t > BONUS_LEN:
             fx_kind = None
@@ -225,6 +352,7 @@ def fx_tick():
 
 
 def end_fx():
+    fx_big.anchor_point = (0.5, 0.5)
     fx_big.anchored_position = (32, 10)
     fx_small.scale = 1
     fx_small.anchored_position = (32, 26)
@@ -232,6 +360,7 @@ def end_fx():
 
 
 # Kevin: press UP for Kevin asking for another beer, DOWN for the timer.
+# (In the green room on a show night UP is tonight's show first; see the top.)
 kevin_palette = displayio.Palette(len(kevin.PALETTE))
 kevin_index = {}
 for i, (ch, color) in enumerate(kevin.PALETTE.items()):
@@ -264,16 +393,25 @@ kevin_step, kevin_until = 0, 0.0
 
 
 def check_buttons():
-    global kevin_mode, kevin_step, kevin_until
+    global kevin_mode, kevin_step, kevin_until, fx_kind
     event = buttons.events.get()
     while event:
         if event.pressed:
-            if event.key_number == UP and not kevin_mode:
-                kevin_mode, kevin_step, kevin_until = True, 0, 0.0
-                display.root_group = kevin_group
-            elif kevin_mode:  # DOWN, or UP again, goes back to the timer
+            if kevin_mode:  # DOWN, or UP again, goes back to the timer
                 kevin_mode = False
                 display.root_group = root
+            elif fx_kind == "tonight":  # mid-marquee: UP again is Kevin, DOWN the clock
+                fx_kind = None
+                end_fx()
+                if event.key_number == UP:
+                    kevin_mode, kevin_step, kevin_until = True, 0, 0.0
+                    display.root_group = kevin_group
+            elif event.key_number == UP:
+                if GREEN_ROOM and tonight and not fx_kind:
+                    start_tonight()  # the green room's SNOOZE bar on a show night
+                else:
+                    kevin_mode, kevin_step, kevin_until = True, 0, 0.0
+                    display.root_group = kevin_group
         event = buttons.events.get()
 
 
@@ -493,6 +631,16 @@ while True:
                 microcontroller.reset()  # boot.py downloads the new files
         except Exception as e:
             print("update check", e)
+    if (GREEN_ROOM and state is not None and not state["started_at"] and wifi.radio.connected
+            and (tonight_asked is None or time.monotonic() - tonight_asked > TONIGHT_EVERY)):
+        # what's on tonight, for the SNOOZE bar; a miss keeps the last answer
+        tonight_asked = time.monotonic()
+        try:
+            r = http.post(TONIGHT_URL, headers={"apikey": KEY, "Content-Type": "application/json"}, data="{}")
+            tonight = read_tonight(r.json())
+            r.close()
+        except Exception as e:
+            print("tonight", e)
     if bonus_pending and time.monotonic() - bonus_seen > 1.5:
         if bonus_pending > 0:
             start_fx("bonus", "+" + fmt(bonus_pending))

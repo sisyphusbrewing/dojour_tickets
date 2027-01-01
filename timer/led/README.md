@@ -74,3 +74,18 @@ read-only. To copy files over USB (new libraries, Wi-Fi settings), hold
 Press **UP** for Kevin (`kevin.py`): a pixel guy in a robe with an empty mug
 asking for another beer. Press **DOWN** (or UP again) to go back to the timer. Kevin works
 even when Wi-Fi doesn't.
+
+## The green room's SNOOZE bar: tonight's show in lights
+
+On the green room clock the SNOOZE bar presses UP. On a show night that puts
+tonight's show up (Sam, Dec 30 2026): a curtain opens, TONIGHT, the show's name
+rolls by big inside a ring of marquee bulbs, then the showtime (EARLY SHOW and
+LATE SHOW when there are two), and the clock comes back by itself after about
+15 seconds. Nobody sets it: the clock asks the website's calendar what is on
+(`clock_tonight()`, every ten minutes while nobody is on stage). Each show gets
+its own colours, picked from its name. A second press during the marquee is
+Kevin; DOWN is the clock. A night with no show is Kevin, as is the stage clock
+always.
+
+To see a change before it goes on the clocks, draw it as a GIF:
+`python timer/led/preview.py out.gif --room green --press 2:UP --tonight '{"shows": [{"title": "Some Comic", "times": ["7:00"]}]}'`

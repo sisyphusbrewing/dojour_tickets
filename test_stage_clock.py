@@ -68,10 +68,16 @@ class Thing:
         pass
 
 
-def run_clock(room, states, frames=400):
+def run_clock(room, states, frames=400, tonight=None, presses=None):
     """Run the board's loop for a while. states: what the server answers, in turn
-    (the last one repeats). Returns every (big text, small text) it put up."""
+    (the last one repeats). Returns every (big text, small text) it put up.
+    tonight: what the calendar says is on (clock_tonight's answer). presses:
+    {frame number: "UP" or "DOWN"}, the SNOOZE bar is UP. After a run,
+    run_clock.film has one entry per frame: (which screen is up: "clock",
+    "fx" or "kevin", the animation's big words, its small words)."""
     seen, clock, answers = [], [1000.0], list(states)
+    film, groups, screen, taps = [], [], Thing(), dict(presses or {})
+    run_clock.film, run_clock.asked = film, []
 
     class Label(Thing):
         pass
@@ -100,7 +106,12 @@ def run_clock(room, states, frames=400):
         def __init__(self, *a):
             pass
 
-        def post(self, *a, **k):
+        def post(self, url="", *a, **k):
+            if "clock_tonight" in url:
+                run_clock.asked.append(clock[0])
+                if tonight is None:
+                    raise OSError("no answer")
+                return Response(tonight)
             s = answers.pop(0) if len(answers) > 1 else answers[0]
             return Response(s(clock[0]) if callable(s) else s)
 
@@ -115,6 +126,8 @@ def run_clock(room, states, frames=400):
         clock[0] += max(s, 0.05)
         if len(made) >= 2:
             seen.append((made[0].text, made[1].text))
+            up = groups.index(screen.root_group) if screen.root_group in groups else 0
+            film.append((("clock", "fx", "kevin")[up], made[2].text, made[3].text))
         if len(seen) >= frames:
             raise Stop
 
@@ -135,7 +148,18 @@ def run_clock(room, states, frames=400):
     mods["adafruit_display_text"].label = mods["adafruit_display_text.label"]
     mods["adafruit_display_text.label"].Label = make_label
     mods["wifi"].radio = Thing(connected=True)
-    mods["keypad"].Keys = lambda *a, **k: Thing(events=Thing(get=lambda: None))
+
+    def next_press():
+        key = taps.pop(len(seen), None)
+        return Thing(pressed=True, key_number=("UP", "DOWN").index(key)) if key else None
+
+    def make_group(*a, **k):
+        groups.append(Thing())  # in the order code.py makes them: the clock, the animations, Kevin
+        return groups[-1]
+
+    mods["keypad"].Keys = lambda *a, **k: Thing(events=Thing(get=next_press))
+    mods["displayio"].Group = make_group
+    mods["adafruit_matrixportal.matrix"].Matrix = lambda *a, **k: Thing(display=screen)
     req = types.ModuleType("adafruit_requests")
     req.Session = Http
     mods["adafruit_requests"] = req
@@ -247,6 +271,87 @@ class Rooms(unittest.TestCase):
                 for big, small in run_clock(room, [answer], frames=200):
                     self.assertLessEqual(len(big), 5, (room, big))
                     self.assertLessEqual(len(small), 10, (room, small))
+
+
+SHOW = {"night": "2027-01-08", "shows": [{"title": "Geoff Asmus & Tommy Brennan", "times": ["7:00", "9:30"]}]}
+
+
+class Snooze(unittest.TestCase):
+    """The green room's SNOOZE bar (the board's UP button) on a show night."""
+
+    def test_snooze_puts_tonights_show_up_then_the_clock_comes_back(self):
+        answer, _ = server()
+        seen = run_clock("green", [answer], frames=700, tonight=SHOW, presses={40: "UP"})
+        film = run_clock.film
+        self.assertEqual({f[0] for f in film[:40]}, {"clock"})
+        fx = [f for f in film if f[0] == "fx"]
+        words = [f[1] + "|" + f[2] for f in fx]
+        order = []
+        for w in words:
+            if w != "|" and (not order or order[-1] != w):
+                order.append(w)
+        self.assertEqual(order, ["|TONIGHT", "GEOFF ASMUS & TOMMY BRENNAN|", "7:00|EARLY SHOW", "9:30|LATE SHOW"])
+        self.assertLess(len(fx) * 0.05, 20, "the marquee should be over in under 20 seconds")
+        self.assertEqual(film[-1][0], "clock")  # back by itself, nobody pressed anything
+        self.assertEqual(seen[-1][1], "PM")  # the wall clock again
+
+    def test_no_show_tonight_is_kevin(self):
+        answer, _ = server()
+        for tonight in ({"night": "2027-01-04", "shows": []}, None):  # a dark night, or the calendar didn't answer
+            run_clock("green", [answer], tonight=tonight, presses={40: "UP"})
+            self.assertEqual(run_clock.film[-1][0], "kevin", tonight)
+            self.assertNotIn("fx", {f[0] for f in run_clock.film})
+
+    def test_the_stage_clock_never_changes(self):
+        # the stage clock has no SNOOZE bar: UP is Kevin, and it never asks about tonight
+        answer, _ = server()
+        run_clock("", [answer], tonight=SHOW, presses={40: "UP"})
+        self.assertEqual(run_clock.film[-1][0], "kevin")
+        self.assertEqual(run_clock.asked, [])
+
+    def test_second_press_is_kevin_and_down_is_the_clock(self):
+        answer, _ = server()
+        run_clock("green", [answer], tonight=SHOW, presses={40: "UP", 80: "UP"})
+        self.assertEqual([run_clock.film[i][0] for i in (60, 100, 399)], ["fx", "kevin", "kevin"])
+        run_clock("green", [answer], tonight=SHOW, presses={40: "UP", 80: "UP", 120: "UP"})
+        self.assertEqual(run_clock.film[-1][0], "clock")
+        run_clock("green", [answer], tonight=SHOW, presses={40: "UP", 80: "DOWN"})
+        self.assertEqual([run_clock.film[i][0] for i in (60, 100, 399)], ["fx", "clock", "clock"])
+
+    def test_asks_the_calendar_rarely_and_never_mid_set(self):
+        answer, _ = server()
+        run_clock("green", [answer], frames=3000, tonight=SHOW)  # about two and a half minutes
+        self.assertEqual(len(run_clock.asked), 1)
+        running, _ = server(started_ago=125)
+        run_clock("green", [running], tonight=SHOW)
+        self.assertEqual(run_clock.asked, [])
+
+    def test_any_show_name_fits_the_panel(self):
+        f = snooze_functions()
+        self.assertEqual(f["clean"]("Beyonc\u00e9\u2019s  \u201cBig\u201d Night \u2022 Live"), "BEYONC'S BIG NIGHT LIVE")
+        long = f["clean"]("Draught Knights: Magic: The Gathering Booster Draft")
+        self.assertLessEqual(len(long), 40)
+        self.assertEqual(long, "DRAUGHT KNIGHTS: MAGIC: THE GATHERING")
+        shows = f["read_tonight"]({"shows": [{"title": "A", "times": ["7:00", "9:30", "11:00", "12:00"]},
+                                             {"title": "\u2022"}, {"title": "B"}, {"title": "C"}, {"title": "D"}]})
+        self.assertEqual(shows, [("A", ["7:00", "9:30", "11:00"]), ("B", [])])
+        for when, kind, n, text in f["plan_tonight"]([("BLINGO!", ["7:00"]), ("TUESDAY OPEN MIC", ["10:30", "11:30", "12:30"])]):
+            if kind == "time":
+                big, small = text.split("|")
+                self.assertLessEqual(len(big), 5, text)
+                self.assertLessEqual(len(small), 10, text)
+            elif kind == "intro":
+                self.assertLessEqual(len(text), 10, text)
+        self.assertEqual(f["read_tonight"]({}), [])
+
+
+def snooze_functions():
+    """clean(), read_tonight() and plan_tonight() lifted out of code.py."""
+    tree = ast.parse(CODE.read_text())
+    keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("clean", "read_tonight", "plan_tonight")]
+    space = {"NAME_SPEED": 55}
+    exec(compile(ast.Module(keep, []), str(CODE), "exec"), space)
+    return space
 
 
 if __name__ == "__main__":
