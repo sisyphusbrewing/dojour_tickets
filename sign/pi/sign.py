@@ -397,6 +397,8 @@ TINY = {  # a 3x5 font for words inside the cartoons
     "!": "010010010000010",
     "B": "110101110101110", "R": "110101110101101",
     "L": "100100100100111",
+    "S": "111100111001111", "P": "111101111100100", "H": "101101111101101", "E": "111100111100111",
+    "W": "101101111111101", "N": "111101101101101", "G": "111100101101111",
 }
 
 
@@ -1114,6 +1116,180 @@ def art_tilt(d, t, name):  # Tilt Warning: a pinball game, a shove too many, and
                     d.rect(1 + n * 8 + (k % 3) * 2, 11 + (k // 3) * 2, 2, 2, col)
 
 
+def shade(col, k):
+    """A '#rrggbb' color made darker (k under 1) or lighter (k over 1)."""
+    return tuple(min(255, int(v * k)) for v in hexc(col))
+
+
+MURAL = {}  # the bottle cap wall, worked out once: where every cap goes, its color, when it lands
+MN_SHAPE = (  # Minnesota, in a 1 x 1 box (x east, y south)
+    (0.05, 0.08), (0.33, 0.08), (0.33, 0.0), (0.38, 0.0), (0.40, 0.09), (0.55, 0.13), (0.68, 0.17), (0.80, 0.16),
+    (0.98, 0.12), (0.80, 0.26), (0.68, 0.36), (0.64, 0.48), (0.60, 0.50), (0.62, 0.62), (0.66, 0.70), (0.78, 0.80),
+    (0.85, 0.88), (0.86, 1.0), (0.12, 1.0), (0.12, 0.62), (0.08, 0.55), (0.12, 0.48), (0.09, 0.30),
+)
+MURAL_WALL = (16, 20, 58)  # the hallway wall under its blue lights
+MURAL_STAR = 4.3  # when the last cap lands
+
+
+def mural_caps():
+    """Sam's 2014 bottle cap wall in the back hallway, cap by cap: rings of
+    caps out from the middle, a blue Minnesota on silver, a copper rim with
+    SISYPHUS over the top and BREWING under it in black caps. Each cap is 2
+    LEDs across on a picture 96 across."""
+    if MURAL:
+        return MURAL
+    mn = Image.new("1", (96, 96))
+    ImageDraw.Draw(mn).polygon([(x * 38 + 28, y * 44 + 25) for x, y in MN_SHAPE], fill=1)
+    slots = 76  # how many caps fit around a ring of the rim
+    caps = []
+    for ring in range(16):
+        rim = ring >= 10
+        count = 1 if ring == 0 else (slots if rim else jround(2 * math.pi * ring * 3 / 2.9))
+        for n in range(count):
+            ang = 2 * math.pi * n / count + (0 if rim else ring * 0.37)
+            x, y = 47 + ring * 3 * math.cos(ang), 47 + ring * 3 * math.sin(ang)
+            k = rnd(ring * 91 + n)
+            if rim:
+                col = (184, 101, 42) if k > 0.25 else (150, 78, 30)
+            elif mn.getpixel((jround(x), jround(y))):
+                col = (20, 150, 200) if k > 0.3 else (16, 132, 180)
+            else:
+                col = (176, 180, 186) if k > 0.3 else (140, 144, 152)
+            caps.append((0.2 + ring * 0.2 + 0.25 * k, jround(x), jround(y), col, 2 if col[0] > 100 and not rim else 3))  # it fills from the middle out
+    sx, sy = 52, 55  # Minneapolis: where the last cap goes, a gold one
+    caps = [c for c in caps if abs(c[1] - sx) > 1 or abs(c[2] - sy) > 1]
+    for word, mid, turn, step in (("SISYPHUS", -90, 1, 15.5), ("BREWING", 90, -1, 15.5)):  # the words, in black caps, around the rim
+        for n, ch in enumerate(word):
+            ang = math.radians(mid + turn * (n - (len(word) - 1) / 2) * step)
+            lx, ly = 48 + 38.5 * math.cos(ang) - 3, 48 + 38.5 * math.sin(ang) - 5
+            for k in range(15):
+                if TINY[ch][k] == "1":
+                    x, y = jround(lx) + (k % 3) * 2, jround(ly) + (k // 3) * 2
+                    caps.append((3.2 + 0.03 * n + 0.01 * k, x, y, (8, 8, 10), 2))
+    caps.sort()
+    done = Image.new("RGB", (96, 96), MURAL_WALL)
+    for land, x, y, col, w in caps:
+        done.paste(col, (x, y, x + w, y + w))
+    MURAL.update(caps=caps, done=done, star=(sx, sy))
+    return MURAL
+
+
+def art_bottlecap(d, t, name):  # Bottlecap Mosaic: Sam's bottle cap wall builds itself (Sam, Dec 31 2026: "This is where the name bottlecap mosaic comes from")
+    m = mural_caps()
+    p = t % 12
+    sx, sy = m["star"]
+    gold = (255, 205, 60)
+    if p >= MURAL_STAR:
+        img = m["done"].copy()
+        img.paste(gold, (sx, sy, sx + 2, sy + 2))
+        g = ((p - 5) % 3.5) * 150  # a light runs across the finished wall
+        if p > 5 and g < 200:
+            px = img.load()
+            for x in range(96):
+                for y in range(max(0, int(g) - x - 4), min(96, int(g) - x + 5)):
+                    c = px[x, y]
+                    if c != MURAL_WALL and c[0] > 12:
+                        px[x, y] = tuple(min(255, v + 90) for v in c)
+        if p < MURAL_STAR + 0.5:  # the last cap lands
+            r = 3 + (p - MURAL_STAR) * 24
+            ImageDraw.Draw(img).ellipse((sx + 1 - r, sy + 1 - r, sx + 1 + r, sy + 1 + r), outline=(255, 255, 255))
+    else:
+        img = Image.new("RGB", (96, 96), MURAL_WALL)
+        for land, x, y, col, w in m["caps"]:
+            if land > p:
+                break
+            img.paste((255, 255, 255) if p - land < 0.1 else col, (x, y, x + w, y + w))
+        if p >= 3.5:  # the gold cap, flipped in from the corner
+            f = (p - 3.5) / (MURAL_STAR - 3.5)
+            x = 92 + (sx - 92) * f
+            y = 92 + (sy - 92) * f - 34 * math.sin(f * math.pi)
+            x, y = jround(x), jround(y)
+            if int(p * 12) % 2:
+                img.paste(gold, (x - 1, y - 1, x + 3, y + 3))
+            else:
+                img.paste(gold, (x - 1, y, x + 3, y + 2))  # edge on, mid flip
+    d.big = img  # drawn at the sign's full size; beer_screen shows this, not the 32 x 32 picture
+
+
+def art_cabin(d, t, name):  # Winter Warmer: a toasty cabin on a snowy night (Sam, Dec 31 2026: "a toasty cabin in a winter setting")
+    d.rect(0, 0, 32, 32, "#0b1436")  # the night
+    for k, (x, y) in enumerate(((2, 2), (9, 4), (14, 1), (22, 6), (29, 10), (1, 11), (26, 2))):  # stars
+        if int(t * 2 + k * 1.3) % 5:
+            d.px(x, y, "#cfd8ff")
+    d.disc(27, 5, 2, "#f3efd2")  # the moon
+    d.px(28, 4, "#d8d2a8")
+    for y in range(22, 32):  # the snow, a soft hill
+        for x in range(32):
+            if y >= 23 + jround(1.2 * math.sin(x / 5.0 + 1)):
+                d.px(x, y, "#e8f0ff" if (x * 7 + y * 3) % 11 else "#c4d3f2")
+    for tx, ty, h in ((3, 6, 18),):  # pines with snow on the branches
+        d.rect(tx, ty + h - 2, 1, 3, "#4a2f1a")
+        for j in range(h - 2):
+            w = 1 + (j % 4) + j // 5
+            d.rect(tx - w + 1, ty + j, 2 * w - 1, 1, "#14532d" if j % 4 else "#1f7a3a")
+            if j % 4 == 1 and j > 1:
+                d.rect(tx - w + 2, ty + j - 2, max(1, 2 * w - 4), 1, "#e8f0ff")
+        d.px(tx, ty, "#e8f0ff")
+    # the cabin
+    fl = 0.75 + 0.25 * math.sin(t * 9) * math.sin(t * 5.3 + 1)  # the fire flickers
+    glow = (255, int(150 + 70 * fl), int(40 + 40 * fl))
+    for y in range(15, 26):  # log walls
+        d.rect(8, y, 16, 1, "#7a4a22" if y % 2 else "#5c3616")
+    for y in range(15, 26, 2):
+        d.px(8, y, "#a06a38")  # log ends
+        d.px(23, y, "#a06a38")
+    for j in range(7):  # the roof, deep in snow
+        d.rect(6 + j, 14 - j, 20 - 2 * j, 1, "#3a2414")
+        d.rect(6 + j, 13 - j, 20 - 2 * j, 1, "#f4f8ff")
+    d.rect(5, 15, 22, 1, "#f4f8ff")
+    d.rect(19, 6, 3, 6, "#6a6e78")  # the chimney
+    d.rect(19, 5, 3, 1, "#f4f8ff")
+    d.px(20, 7, "#555a64")
+    d.px(19, 9, "#555a64")
+    for k in range(4):  # smoke, puff after puff, drifting off
+        a = (t * 0.45 + k / 4) % 1
+        sx, sy = 20 + a * 5 + 1.5 * math.sin(a * 7 + k), 4 - a * 7
+        g = int(170 - 110 * a)
+        d.disc(sx, sy, 1 if a < 0.7 else 0, (g, g, g + 12))
+    d.rect(10, 17, 5, 5, glow)  # the window, fire lit
+    d.rect(12, 17, 1, 5, "#3a2414")
+    d.rect(10, 19, 5, 1, "#3a2414")
+    d.rect(9, 22, 7, 1, "#f4f8ff")  # snow on the sill
+    d.rect(17, 18, 4, 8, "#8a2a1a")  # the door
+    d.px(20, 22, "#ffd94a")
+    d.px(18, 19, glow)  # its little window
+    d.px(19, 19, glow)
+    for x in range(8, 18):  # the firelight spills onto the snow
+        for y in range(26, 29):
+            if (x + y + int(t * 6)) % 3 == 0 and abs(x - 12.5) < 5.5 - (y - 26):
+                d.px(x, y, (255, int(200 + 30 * fl), 150))
+    # a snowman out front with a pint of the brown ale; every so often he has a sip
+    sip = (t % 6) > 3.6 and (t % 6) < 5.2
+    d.disc(26, 27, 2, "#ffffff")
+    d.disc(26, 23, 1, "#ffffff")
+    d.px(25, 23, "#1a1a1a")
+    d.px(27, 23, "#1a1a1a")
+    d.px(26, 24, "#ff8a2a")
+    d.rect(25, 20, 3, 1, "#30343c")  # his hat
+    d.rect(24, 21, 5, 1, "#30343c")
+    d.px(26, 26, "#1a1a1a")
+    if sip:
+        d.px(24, 25, "#4a2f1a")
+        d.rect(24, 23, 1, 2, "#6b3a14")  # glass at his mouth
+        d.px(24, 22, "#f4f1e4")
+        if (t % 6) > 4.4:
+            d.px(25, 24, "#ff7a7a")  # a rosy cheek
+            d.px(27, 24, "#ff7a7a")
+    else:
+        d.line(24, 26, 22, 25, "#4a2f1a")
+        d.rect(21, 23, 2, 3, "#6b3a14")  # glass held out
+        d.rect(21, 22, 2, 1, "#f4f1e4")
+    for k in range(14):  # snow coming down
+        sy = (t * (5 + 3 * rnd(k)) + rnd(k + 20) * 32) % 32
+        sx = (rnd(k + 40) * 32 + 2 * math.sin(t * 1.3 + k)) % 32
+        d.px(sx, sy, "#ffffff")
+
+
 def art_glass(d, t, name):  # anything new: a pint in a color from its name
     h = 0
     for ch in name:
@@ -1130,6 +1306,7 @@ CARTOONS = [  # first match on the beer's name wins; anything else gets a glass
     (r"gold", art_gold), (r"sisyfest|oktober", art_sisyfest), (r"holy|grail", art_grail),
     (r"comet", art_comet), (r"scoop", art_scoop), (r"bobby|nitro|stout", art_nitro),
     (r"peanut|jackpot", art_jackpot), (r"colada", art_colada), (r"margarita", art_margarita), (r"spice|dune", art_spice), (r"slush", art_slushie), (r"tilt", art_tilt),
+    (r"bottle\s*cap", art_bottlecap), (r"winter|warmer", art_cabin),
 ]
 
 
@@ -1179,7 +1356,8 @@ def beer_screen(item):
     def draw(img, t):
         pen = Pen()
         art(pen, t, name)
-        img.paste(pen.img.resize((ART, ART), Image.NEAREST), (ART_X, ART_Y))
+        big = getattr(pen, "big", None)  # a cartoon drawn at full size (the bottle cap wall)
+        img.paste(big if big is not None else pen.img.resize((ART, ART), Image.NEAREST), (ART_X, ART_Y))
     s.layers.append(draw)
     caption_block(s, name, plain(style), "   ".join(p for p in (abv, price) if p))
     return s
