@@ -5,12 +5,16 @@ from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 import exchange_ticket as ex
+from show_dates import CENTRAL_TZ
 
 LINE_ID, ORDER_ID = 111, 999
 # Show dates are always a couple of weeks out, so the 48-hour swap cutoff
 # never trips just because the calendar caught up with a hardcoded date.
 def _show(days, time):
-    now = datetime.now()
+    # Central time, the clock the website's dates are written by. The test
+    # server's own clock is UTC: it reached 2027 six hours before Minneapolis
+    # did and this test failed all New Year's Eve evening (Dec 31 2026).
+    now = datetime.now(CENTRAL_TZ)
     d = now + timedelta(days=days)
     # A show in another year carries its year, the way the website writes it
     # ("Fri, Jan 1, 2027"). Without this the test failed every late December.
