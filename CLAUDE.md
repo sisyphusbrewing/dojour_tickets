@@ -537,9 +537,12 @@ Dojour gotchas, learned the hard way:
   `av/showcam/stage_watch.py` looks once a minute: off its saved shot twice
   running, it recalls preset 0, even mid-show; a frozen picture is reopened by
   writing the OBS source's own settings back (OBS's "restart" does nothing),
-  never while OBS records. It can't power the camera off and on. Meant to be
-  kept up by the local `run-stage-watch.ps1` (task "Sisyphus stage camera");
-  as of Dec 31 2026 that task is NOT installed on the PC, waiting on Sam's yes.
+  never while OBS records. It can't power the camera off and on. Kept up by
+  the local `run-stage-watch.ps1` (task "Sisyphus stage camera", on since Jan 1
+  2027, Sam's yes; the files are copied to the PC by hand, not auto-updated).
+  The camera also drifts with no restart (15 degrees, Jan 1 2027, cause
+  unknown); the watcher fixes that too. Reopening a frozen picture is not yet
+  proven on the real camera.
   Log: `.sisyphus\stage-watch.log`. Checks: `test_stage_watch.py`.
 - **The stage clock and its green room twin** (`timer/`). The comic's clock
   counts up from 0:00 and follows the deck's TIMER keys through one database
