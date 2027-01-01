@@ -1357,7 +1357,7 @@ def beer_screen(item):
         pen = Pen()
         art(pen, t, name)
         big = getattr(pen, "big", None)  # a cartoon drawn at full size (the bottle cap wall)
-        img.paste(big if big else pen.img.resize((ART, ART), Image.NEAREST), (ART_X, ART_Y))
+        img.paste(big if big is not None else pen.img.resize((ART, ART), Image.NEAREST), (ART_X, ART_Y))
     s.layers.append(draw)
     caption_block(s, name, plain(style), "   ".join(p for p in (abv, price) if p))
     return s
