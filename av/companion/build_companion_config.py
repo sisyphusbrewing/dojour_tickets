@@ -1322,11 +1322,18 @@ START_SHOW_TEXT = (
 )
 
 
+RESET_SOUND_SETTLE_MS = 1000  # time for the mixer to finish loading the mix before the god mic is switched on
+
+
 def reset_sound_key():
-    """Loads XR18 snapshot 1 "SHOW", the known-good show mix saved Oct 19 2026."""
+    """Loads XR18 snapshot 1 "SHOW", the known-good show mix, then switches the god mic back
+    on. The saved mix has the god mic muted, from before the mic had its own push-to-talk
+    button, so a reset used to silence it (Sam, Jan 1 2027: "fix reset sound"). It is done
+    here, a second after the mix loads, and not by re-saving the mix: the mix gets re-saved
+    for other reasons and a save made while the GOD MIC key was off would undo it."""
     return button(
         "RESET\\nSOUND\\nshow mix",
-        press=[action(XAIR, "load_snap", snap="1")],
+        press=[action(XAIR, "load_snap", snap="1"), wait(RESET_SOUND_SETTLE_MS)] + god_mic_live(),
         bgcolor=0x7A3A00,
     )
 

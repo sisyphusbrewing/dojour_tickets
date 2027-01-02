@@ -259,3 +259,15 @@ class PreShowKeepsTheGodMicLive(unittest.TestCase):
         self.assertTrue(keys)
         for key in keys:
             self.assertEqual([o["mute"] for step in presses(key) for o in self.god(step)], ["2"])
+
+    def test_reset_sound_loads_the_show_mix_then_switches_it_back_on(self):
+        # Sam, Jan 1 2027: "fix reset sound". The saved show mix has the god mic muted.
+        keys = [c for p in deck.PAGES.values() for c in p["controls"].values()
+                if str(c.get("style", {}).get("text", "")).startswith("RESET\\nSOUND")]
+        self.assertTrue(keys)
+        for key in keys:
+            (step,) = presses(key)
+            self.assertEqual(names(step), ["load_snap", "wait", "mute"])
+            self.assertEqual(step[0][1]["snap"], "1")
+            self.assertGreaterEqual(int(step[1][1]["time"]), 500)
+            self.assertEqual([o["mute"] for o in self.god(step)], ["1"])
