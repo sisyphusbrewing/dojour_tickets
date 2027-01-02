@@ -3,7 +3,8 @@
 // slots", and of the first try: "The look needs to change it's too similar to
 // the previous posts"). No tilted band, no dark page: one long receipt.
 // Usage: node story.js <outdir> ["THU DEC 3"] ["Curator's name"] [file name]
-// With a curator (the night's host, from /mic/hosts.html) the receipt names them.
+// With a host saved for the night on /mic/hosts.html the receipt names them as
+// "TONIGHT'S HOST" (Sam, Jan 1 2027: "put tonight's host on there").
 // mic_story.js runs this every Thursday (Sam, Dec 9 2026).
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -53,7 +54,7 @@ hr{border:0;border-top:4px dashed #393637;margin:22px 0}
   <hr>
   ${row('SHOWTIME', '8:00 PM')}
   ${row('ADMISSION', '$0.00')}
-  ${curator ? row('CURATED BY', `<em class="who">${esc(curator)}</em>`) : ''}
+  ${curator ? row("TONIGHT'S HOST", `<em class="who">${esc(curator)}</em>`) : ''}
   ${row('3 BOOKED COMICS', 'PAID')}
   ${row('OPEN SLOTS', 'YOURS?')}
   <hr>

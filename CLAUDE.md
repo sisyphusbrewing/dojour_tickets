@@ -351,7 +351,7 @@ Dojour gotchas, learned the hard way:
   draws them: Tuesday is tonight's list as a set list taped to the stage
   floor (the host, the running order the website shows at 6:35 PM,
   first-timers marked; it asks for the 6:30 draw first in case no staff page
-  was open), Thursday is the bar receipt with today's date and the curator
+  was open), Thursday is the bar receipt with today's date and the night's host
   when one is saved on `/mic/hosts.html`. The workflow "Mic stories" (by hand
   only) puts the picture on the `mic-stories` release. No script can post to
   Instagram, so two Claude scheduled tasks ("Tuesday mic list story", Tuesdays
