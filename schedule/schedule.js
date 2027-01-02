@@ -2,10 +2,11 @@
 // Everything here only shows the schedule and asks the database for changes;
 // who may do what is enforced in the database, not here.
 
-// Taproom hours by day of week (0 = Sunday), from the website's Visit page.
-// Monday is closed. Used for a new shift's default times and to turn "until
+// Taproom hours by day of week (0 = Sunday), from the website's footer.
+// Mondays are open 4 to 9 PM from Jan 11 2027 (Sam, Jan 1 2027: "Our First
+// monday is going to be next week", "open 4-9pm"). Used for a new shift's default times and to turn "until
 // close" into hours when adding up someone's week.
-var OPEN = { 0: ['13:00', '18:00'], 2: ['16:00', '21:00'], 3: ['16:00', '21:00'], 4: ['16:00', '23:00'], 5: ['13:00', '23:00'], 6: ['13:00', '23:00'] };
+var OPEN = { 0: ['13:00', '18:00'], 1: ['16:00', '21:00'], 2: ['16:00', '21:00'], 3: ['16:00', '21:00'], 4: ['16:00', '23:00'], 5: ['13:00', '23:00'], 6: ['13:00', '23:00'] };
 var DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 var DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // Texts need a texting service signed up for first. Until then anyone who picks

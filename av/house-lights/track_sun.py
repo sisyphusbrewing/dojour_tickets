@@ -17,7 +17,7 @@ What it does, once a minute, on the office PC:
     (it reads the deck's note of whether the bar lights are on, bar_look), or the wall
     switch. Then it takes over again.
   - While they are on, a level set by hand at the wall lasts a minute at most: the sun wins.
-  - A closed day (Mondays, and holidays marked closed on the Schedule) gets nothing.
+  - A closed day (a day with no hours, and holidays marked closed on the Schedule) gets nothing.
 
 Opening hours are not kept here. They are the hours the staff Schedule already uses
 (staffing_settings.hours in the database, read through taproom_hours()), so changing them
